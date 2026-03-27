@@ -1,6 +1,7 @@
 /* ===================================================
    CyberDate — 赛博朋克互动视频游戏样式
    主色调：霓虹紫 #9b59ff / 霓虹青 #00ffff / 背景黑 #0a0a0f
+   v2：新增编辑器面板、双栏布局样式
    =================================================== */
 
 /* --- CSS 变量：统一管理颜色和字体 --- */
@@ -10,11 +11,17 @@
   --neon-cyan: #00ffff;
   --neon-cyan-dim: #008888;
   --neon-red: #ff3366;
+  --neon-green: #00ff88;
   --bg-dark: #0a0a0f;
   --bg-panel: rgba(10, 5, 30, 0.85);
+  --bg-editor: #0d0a1a;
+  --bg-editor-field: #12102a;
+  --border-dim: #2a1a4a;
   --text-primary: #e0d0ff;
   --text-dim: #8870aa;
   --font-mono: 'Courier New', 'Monaco', monospace;
+  --panel-width: 320px;
+  --transition: 0.3s ease;
 }
 
 /* --- 基础重置 --- */
@@ -40,76 +47,722 @@ html, body {
 }
 
 /* ===================================================
-   加载画面
+   主布局：左右分栏
    =================================================== */
-.loading-screen {
-  position: fixed;
-  inset: 0;
-  background-color: var(--bg-dark);
+.app-layout {
+  display: flex;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* ===================================================
+   左侧编辑面板
+   =================================================== */
+.editor-panel {
+  position: relative;
+  width: var(--panel-width);
+  min-width: var(--panel-width);
+  height: 100%;
+  background-color: var(--bg-editor);
+  border-right: 1px solid var(--neon-purple-dim);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transition: width var(--transition), min-width var(--transition);
+  flex-shrink: 0;
+  box-shadow: 4px 0 20px rgba(155, 89, 255, 0.15);
+}
+
+/* 折叠状态 */
+.editor-panel.collapsed {
+  width: 0;
+  min-width: 0;
+  border-right: none;
+}
+
+.editor-panel.collapsed .toggle-panel-btn {
+  left: 0;
+  border-radius: 0 4px 4px 0;
+  border-left: none;
+}
+
+/* 折叠/展开按钮 */
+.toggle-panel-btn {
+  position: absolute;
+  right: -28px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 100;
+  width: 28px;
+  height: 48px;
+  background-color: var(--bg-editor);
+  border: 1px solid var(--neon-purple-dim);
+  border-left: none;
+  color: var(--neon-purple);
+  font-size: 1.2rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0 4px 4px 0;
+  transition: all 0.2s ease;
+}
+
+.toggle-panel-btn:hover {
+  background-color: rgba(155, 89, 255, 0.15);
+  color: #fff;
+  box-shadow: 2px 0 12px var(--neon-purple);
+}
+
+/* 面板头部 */
+.editor-header {
+  padding: 16px 16px 12px;
+  border-bottom: 1px solid var(--border-dim);
+  flex-shrink: 0;
+}
+
+.editor-logo {
+  font-size: 1.3rem;
+  font-weight: bold;
+  letter-spacing: 0.2em;
+  color: var(--neon-purple);
+  text-shadow: 0 0 8px var(--neon-purple);
+}
+
+.editor-logo span {
+  color: var(--neon-cyan);
+  text-shadow: 0 0 8px var(--neon-cyan);
+}
+
+.editor-subtitle {
+  font-size: 0.7rem;
+  color: var(--text-dim);
+  letter-spacing: 0.15em;
+  margin-top: 2px;
+}
+
+/* ===================================================
+   流程树
+   =================================================== */
+.flow-tree-wrap {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 12px 12px 8px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--neon-purple-dim) transparent;
+}
+
+.flow-tree-wrap::-webkit-scrollbar {
+  width: 4px;
+}
+
+.flow-tree-wrap::-webkit-scrollbar-thumb {
+  background: var(--neon-purple-dim);
+  border-radius: 2px;
+}
+
+.flow-tree-label {
+  font-size: 0.7rem;
+  color: var(--text-dim);
+  letter-spacing: 0.1em;
+  margin-bottom: 10px;
+}
+
+/* 单个流程树节点包装（含连线） */
+.flow-node-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* 节点方框 */
+.flow-node-box {
+  width: 100%;
+  background-color: #0f0c22;
+  border: 1px solid var(--border-dim);
+  border-radius: 6px;
+  padding: 10px 12px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  position: relative;
+}
+
+.flow-node-box:hover {
+  border-color: var(--neon-purple-dim);
+  box-shadow: 0 0 10px rgba(155, 89, 255, 0.25);
+  background-color: #160d30;
+}
+
+/* 已上传视频：青色边框 */
+.flow-node-box.has-video {
+  border-color: var(--neon-cyan-dim);
+}
+
+.flow-node-box.has-video:hover {
+  border-color: var(--neon-cyan);
+  box-shadow: 0 0 10px rgba(0, 255, 255, 0.2);
+}
+
+/* 选中状态 */
+.flow-node-item.selected .flow-node-box {
+  border-color: var(--neon-purple);
+  box-shadow: 0 0 14px rgba(155, 89, 255, 0.4);
+  background-color: #1a0d38;
+}
+
+.flow-node-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.flow-node-id {
+  font-size: 0.8rem;
+  color: var(--text-primary);
+  font-weight: bold;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.flow-node-video-icon {
+  font-size: 0.85rem;
+  flex-shrink: 0;
+}
+
+.flow-node-subtitle {
+  font-size: 0.72rem;
+  color: var(--text-dim);
+  line-height: 1.4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 节点类型标签 */
+.node-tag {
+  font-size: 0.6rem;
+  padding: 1px 5px;
+  border-radius: 3px;
+  letter-spacing: 0.05em;
+  flex-shrink: 0;
+}
+
+.auto-tag {
+  color: var(--neon-green);
+  border: 1px solid rgba(0, 255, 136, 0.4);
+  background: rgba(0, 255, 136, 0.05);
+}
+
+.choice-tag {
+  color: var(--neon-cyan);
+  border: 1px solid rgba(0, 255, 255, 0.4);
+  background: rgba(0, 255, 255, 0.05);
+}
+
+.ending-tag {
+  color: var(--neon-purple);
+  border: 1px solid rgba(155, 89, 255, 0.4);
+  background: rgba(155, 89, 255, 0.05);
+}
+
+/* 连线 */
+.flow-connector {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  padding: 2px 0;
+}
+
+.connector-line {
+  width: 1px;
+  height: 12px;
+  background: var(--neon-purple-dim);
+}
+
+.connector-arrow {
+  font-size: 0.6rem;
+  color: var(--neon-purple-dim);
+  line-height: 1;
+}
+
+/* 分支连线 */
+.flow-connector.branches {
+  flex-direction: row;
+  justify-content: space-around;
+  padding: 4px 8px;
+  gap: 6px;
+}
+
+.branch-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 1;
+  gap: 2px;
+}
+
+.branch-line {
+  width: 1px;
+  height: 10px;
+  background: var(--neon-cyan-dim);
+}
+
+.branch-label {
+  font-size: 0.62rem;
+  color: var(--neon-cyan-dim);
+  text-align: center;
+  max-width: 70px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ===================================================
+   节点详情编辑区
+   =================================================== */
+.node-editor {
+  border-top: 1px solid var(--neon-purple-dim);
+  background-color: #0b0820;
+  padding: 12px;
+  flex-shrink: 0;
+  max-height: 55%;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--neon-purple-dim) transparent;
+}
+
+.node-editor::-webkit-scrollbar {
+  width: 3px;
+}
+
+.node-editor::-webkit-scrollbar-thumb {
+  background: var(--neon-purple-dim);
+}
+
+.node-editor-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.node-editor-title {
+  font-size: 0.8rem;
+  color: var(--neon-cyan);
+  letter-spacing: 0.1em;
+}
+
+/* 编辑字段 */
+.editor-field {
+  margin-bottom: 12px;
+}
+
+.field-label {
+  display: block;
+  font-size: 0.68rem;
+  color: var(--text-dim);
+  letter-spacing: 0.1em;
+  margin-bottom: 6px;
+}
+
+.editor-input {
+  width: 100%;
+  background-color: var(--bg-editor-field);
+  border: 1px solid var(--border-dim);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  padding: 7px 10px;
+  outline: none;
+  transition: border-color 0.2s;
+  border-radius: 3px;
+}
+
+.editor-input:focus {
+  border-color: var(--neon-purple-dim);
+  box-shadow: 0 0 6px rgba(155, 89, 255, 0.2);
+}
+
+.editor-textarea {
+  width: 100%;
+  background-color: var(--bg-editor-field);
+  border: 1px solid var(--border-dim);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  padding: 7px 10px;
+  outline: none;
+  resize: vertical;
+  transition: border-color 0.2s;
+  border-radius: 3px;
+  min-height: 60px;
+}
+
+.editor-textarea:focus {
+  border-color: var(--neon-purple-dim);
+  box-shadow: 0 0 6px rgba(155, 89, 255, 0.2);
+}
+
+.editor-select {
+  width: 100%;
+  background-color: var(--bg-editor-field);
+  border: 1px solid var(--border-dim);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  padding: 7px 10px;
+  outline: none;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+/* 视频上传行 */
+.video-upload-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.video-status-text {
+  font-size: 0.72rem;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.video-status-text.has-video {
+  color: var(--neon-cyan);
+}
+
+.video-status-text.no-video {
+  color: var(--text-dim);
+}
+
+/* 小窗视频预览 */
+.preview-video {
+  width: 100%;
+  max-height: 120px;
+  border: 1px solid var(--neon-cyan-dim);
+  border-radius: 3px;
+  background: #000;
+}
+
+/* 单选按钮组 */
+.radio-group {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.radio-label {
+  font-size: 0.75rem;
+  color: var(--text-primary);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.radio-label input[type="radio"] {
+  accent-color: var(--neon-purple);
+}
+
+/* 选项编辑列表 */
+.choices-editor-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.choice-editor-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.choice-text-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.choice-next-select {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.72rem;
+  padding: 6px 6px;
+}
+
+/* 节点编辑操作按钮 */
+.node-editor-actions {
+  padding-top: 8px;
+  border-top: 1px solid var(--border-dim);
+  margin-top: 4px;
+}
+
+/* ===================================================
+   编辑器按钮
+   =================================================== */
+.editor-btn {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  padding: 8px 14px;
+  border: 1px solid;
+  cursor: pointer;
+  letter-spacing: 0.08em;
+  transition: all 0.15s ease;
+  border-radius: 3px;
+  white-space: nowrap;
+}
+
+.editor-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.cyan-btn {
+  color: var(--neon-cyan);
+  background: rgba(0, 255, 255, 0.06);
+  border-color: var(--neon-cyan-dim);
+}
+
+.cyan-btn:hover:not(:disabled) {
+  background: rgba(0, 255, 255, 0.15);
+  border-color: var(--neon-cyan);
+  box-shadow: 0 0 8px var(--neon-cyan);
+}
+
+.purple-btn {
+  color: var(--neon-purple);
+  background: rgba(155, 89, 255, 0.06);
+  border-color: var(--neon-purple-dim);
+}
+
+.purple-btn:hover:not(:disabled) {
+  background: rgba(155, 89, 255, 0.15);
+  border-color: var(--neon-purple);
+  box-shadow: 0 0 8px var(--neon-purple);
+}
+
+.danger-btn {
+  color: var(--neon-red);
+  background: rgba(255, 51, 102, 0.06);
+  border-color: rgba(255, 51, 102, 0.4);
+  width: 100%;
+}
+
+.danger-btn:hover:not(:disabled) {
+  background: rgba(255, 51, 102, 0.15);
+  border-color: var(--neon-red);
+  box-shadow: 0 0 8px var(--neon-red);
+}
+
+.dim-btn {
+  color: var(--text-dim);
+  background: transparent;
+  border-color: var(--border-dim);
+}
+
+.dim-btn:hover:not(:disabled) {
+  color: var(--text-primary);
+  border-color: var(--text-dim);
+}
+
+.small-btn {
+  font-size: 0.7rem;
+  padding: 5px 10px;
+}
+
+/* 图标按钮 */
+.icon-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-dim);
+  cursor: pointer;
+  font-size: 0.85rem;
+  padding: 2px 6px;
+  transition: color 0.15s;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+.icon-btn:hover {
+  color: var(--text-primary);
+  background: rgba(255,255,255,0.05);
+}
+
+.danger-icon-btn:hover {
+  color: var(--neon-red);
+}
+
+/* ===================================================
+   编辑器底部操作栏
+   =================================================== */
+.editor-footer {
+  display: flex;
+  gap: 8px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--border-dim);
+  flex-shrink: 0;
+}
+
+.editor-footer .editor-btn {
+  flex: 1;
+}
+
+/* ===================================================
+   状态提示
+   =================================================== */
+.editor-status {
+  padding: 7px 12px;
+  font-size: 0.72rem;
+  letter-spacing: 0.05em;
+  flex-shrink: 0;
+  border-top: 1px solid var(--border-dim);
+}
+
+.editor-status.success {
+  color: var(--neon-green);
+  background: rgba(0, 255, 136, 0.05);
+}
+
+.editor-status.error {
+  color: var(--neon-red);
+  background: rgba(255, 51, 102, 0.05);
+}
+
+.editor-status.info {
+  color: var(--neon-cyan);
+  background: rgba(0, 255, 255, 0.05);
+  animation: blink 1s infinite;
+}
+
+/* ===================================================
+   右侧游戏区域
+   =================================================== */
+.game-area {
+  flex: 1;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background-color: #000;
+  min-width: 0;
+}
+
+/* 工具栏 */
+.game-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+  background-color: #0a0814;
+  border-bottom: 1px solid var(--border-dim);
+  flex-shrink: 0;
+  height: 44px;
+}
+
+.toolbar-title {
+  font-size: 0.72rem;
+  color: var(--text-dim);
+  letter-spacing: 0.1em;
+  flex: 1;
+}
+
+.toolbar-btn {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  padding: 6px 16px;
+  border: 1px solid;
+  cursor: pointer;
+  letter-spacing: 0.1em;
+  transition: all 0.15s ease;
+  border-radius: 3px;
+}
+
+.start-btn {
+  color: var(--neon-green);
+  background: rgba(0, 255, 136, 0.06);
+  border-color: rgba(0, 255, 136, 0.4);
+}
+
+.start-btn:hover {
+  background: rgba(0, 255, 136, 0.15);
+  border-color: var(--neon-green);
+  box-shadow: 0 0 10px rgba(0, 255, 136, 0.3);
+}
+
+.stop-btn {
+  color: var(--neon-red);
+  background: rgba(255, 51, 102, 0.06);
+  border-color: rgba(255, 51, 102, 0.4);
+}
+
+.stop-btn:hover {
+  background: rgba(255, 51, 102, 0.15);
+  border-color: var(--neon-red);
+  box-shadow: 0 0 10px rgba(255, 51, 102, 0.3);
+}
+
+/* 欢迎画面 */
+.welcome-screen {
+  flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  z-index: 9999;
-  gap: 24px;
+  gap: 16px;
+  background: radial-gradient(ellipse at center, #110820 0%, #000 70%);
 }
 
-/* 标题 Logo */
-.loading-logo {
-  font-size: 4rem;
+.welcome-logo {
+  font-size: 3rem;
   font-weight: bold;
   letter-spacing: 0.3em;
   color: var(--neon-purple);
   text-shadow:
     0 0 10px var(--neon-purple),
-    0 0 30px var(--neon-purple),
-    0 0 60px var(--neon-purple-dim);
+    0 0 30px var(--neon-purple);
   animation: flicker 3s infinite;
 }
 
-.loading-logo span {
+.welcome-logo span {
   color: var(--neon-cyan);
   text-shadow:
     0 0 10px var(--neon-cyan),
-    0 0 30px var(--neon-cyan),
-    0 0 60px var(--neon-cyan-dim);
+    0 0 30px var(--neon-cyan);
 }
 
-/* 进度条 */
-.loading-bar-wrap {
-  width: 300px;
-  height: 2px;
-  background-color: #1a0a3a;
-  border: 1px solid var(--neon-purple-dim);
-  overflow: hidden;
-}
-
-.loading-bar {
-  height: 100%;
-  background: linear-gradient(90deg, var(--neon-purple), var(--neon-cyan));
-  animation: loadProgress 1.8s ease-out forwards;
-  box-shadow: 0 0 8px var(--neon-purple);
-}
-
-.loading-text {
-  font-size: 0.8rem;
+.welcome-tip {
+  font-size: 0.85rem;
   color: var(--text-dim);
-  letter-spacing: 0.15em;
-  animation: blink 1s infinite;
+  letter-spacing: 0.1em;
+}
+
+.welcome-tip.dim {
+  font-size: 0.72rem;
+  color: #4a3860;
 }
 
 /* ===================================================
-   主游戏容器
+   游戏容器（在右侧区域内运行游戏）
    =================================================== */
 .game-container {
+  flex: 1;
   position: relative;
-  width: 100vw;
-  height: 100vh;
   overflow: hidden;
   background-color: #000;
 }
 
-/* --- 全屏视频 --- */
+/* --- 全屏视频（相对游戏容器全屏） --- */
 .game-video {
   position: absolute;
   inset: 0;
@@ -281,7 +934,7 @@ html, body {
 
 /* 结局标题（故障字体效果） */
 .ending-glitch {
-  font-size: 3.5rem;
+  font-size: 3rem;
   font-weight: bold;
   color: var(--neon-purple);
   letter-spacing: 0.3em;
@@ -295,7 +948,7 @@ html, body {
 
 /* 评分星星 */
 .ending-score {
-  font-size: 2.2rem;
+  font-size: 2rem;
   color: var(--neon-cyan);
   text-shadow: 0 0 15px var(--neon-cyan);
   letter-spacing: 0.2em;
@@ -336,6 +989,47 @@ html, body {
 }
 
 /* ===================================================
+   添加节点对话框
+   =================================================== */
+.dialog-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(0, 0, 0, 0.75);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(3px);
+}
+
+.dialog-box {
+  background-color: #0d0a1a;
+  border: 1px solid var(--neon-purple-dim);
+  box-shadow: 0 0 30px rgba(155, 89, 255, 0.3);
+  padding: 24px;
+  width: 340px;
+  border-radius: 4px;
+}
+
+.dialog-title {
+  font-size: 0.9rem;
+  color: var(--neon-purple);
+  letter-spacing: 0.15em;
+  margin-bottom: 20px;
+  text-shadow: 0 0 8px var(--neon-purple);
+}
+
+.dialog-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.dialog-actions .editor-btn {
+  flex: 1;
+}
+
+/* ===================================================
    动画关键帧
    =================================================== */
 
@@ -345,19 +1039,13 @@ html, body {
   50% { opacity: 0; }
 }
 
-/* 霓虹灯闪烁（加载 logo） */
+/* 霓虹灯闪烁（Logo） */
 @keyframes flicker {
   0%, 95%, 100% { opacity: 1; }
   96% { opacity: 0.6; }
   97% { opacity: 1; }
   98% { opacity: 0.4; }
   99% { opacity: 1; }
-}
-
-/* 进度条加载 */
-@keyframes loadProgress {
-  from { width: 0%; }
-  to { width: 100%; }
 }
 
 /* 脉冲（占位图标） */
@@ -368,14 +1056,8 @@ html, body {
 
 /* 选项按钮出现动画 */
 @keyframes fadeInUp {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 /* 淡入 */
@@ -408,7 +1090,5 @@ html, body {
       4px 0 0 var(--neon-red);
     transform: translate(3px, 0);
   }
-  95% {
-    transform: translate(0);
-  }
+  95% { transform: translate(0); }
 }

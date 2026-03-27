@@ -1,76 +1,65 @@
 // ==========================================================
-// CyberDate — 游戏核心逻辑
-// 通过 story.json 驱动剧情分支，控制视频、字幕、选项、结算
+// CyberDate — 游戏核心逻辑（app.js）
+// 负责：视频播放、打字机字幕、选项分支、结算画面
+// 通过 startGame(storyData) / stopGame() 被 editor.js 控制
 // ==========================================================
 
-// 全局状态变量
-let storyData = null;      // 从 story.json 加载的完整剧情数据
-let currentNode = null;    // 当前播放的节点对象
-let typingTimer = null;    // 打字机效果的定时器 ID，用于取消
+// 游戏内部状态
+let storyData = null;      // 当前运行的剧情数据
+let currentNode = null;    // 当前节点对象
+let typingTimer = null;    // 打字机定时器 ID
 
-// DOM 元素引用
-const loadingScreen   = document.getElementById('loadingScreen');
-const gameContainer   = document.getElementById('gameContainer');
-const gameVideo       = document.getElementById('gameVideo');
-const videoPlaceholder= document.getElementById('videoPlaceholder');
-const subtitleArea    = document.getElementById('subtitleArea');
-const subtitleText    = document.getElementById('subtitleText');
-const choicesArea     = document.getElementById('choicesArea');
-const endingScreen    = document.getElementById('endingScreen');
-const endingTitle     = document.getElementById('endingTitle');
-const endingScore     = document.getElementById('endingScore');
-const endingSubtitle  = document.getElementById('endingSubtitle');
-const restartBtn      = document.getElementById('restartBtn');
+// DOM 元素引用（游戏区内部元素）
+const gameVideo        = document.getElementById('gameVideo');
+const videoPlaceholder = document.getElementById('videoPlaceholder');
+const subtitleArea     = document.getElementById('subtitleArea');
+const subtitleText     = document.getElementById('subtitleText');
+const choicesArea      = document.getElementById('choicesArea');
+const endingScreen     = document.getElementById('endingScreen');
+const endingTitle      = document.getElementById('endingTitle');
+const endingScore      = document.getElementById('endingScore');
+const endingSubtitle   = document.getElementById('endingSubtitle');
+const restartBtn       = document.getElementById('restartBtn');
 
 // ----------------------------------------------------------
-// 入口：页面加载完成后启动游戏
+// startGame — 由 editor.js 调用，传入剧情数据并启动游戏
 // ----------------------------------------------------------
-document.addEventListener('DOMContentLoaded', () => {
-  loadStory();
-});
-
-// ----------------------------------------------------------
-// loadStory — 通过 fetch 加载 story.json，解析后启动第一个节点
-// ----------------------------------------------------------
-function loadStory() {
-  fetch('story.json')
-    .then((response) => {
-      if (!response.ok) {
-        throw new Error('无法加载 story.json，请检查文件是否存在');
-      }
-      return response.json();
-    })
-    .then((data) => {
-      storyData = data;
-      // 加载画面最少显示 2 秒，提供加载动画时间
-      setTimeout(() => {
-        hideLoadingScreen();
-        playNode(storyData.startNode);
-      }, 2000);
-    })
-    .catch((error) => {
-      console.error('剧情加载失败：', error);
-      showLoadingError();
-    });
+function startGame(story) {
+  storyData = JSON.parse(JSON.stringify(story)); // 深拷贝，防止游戏修改影响编辑器
+  resetGameUI();
+  playNode(storyData.startNode);
 }
 
 // ----------------------------------------------------------
-// hideLoadingScreen — 隐藏加载画面，显示游戏主体
+// stopGame — 由 editor.js 调用，停止游戏并重置状态
 // ----------------------------------------------------------
-function hideLoadingScreen() {
-  loadingScreen.classList.add('hidden');
-  gameContainer.classList.remove('hidden');
-}
+function stopGame() {
+  // 停止视频
+  gameVideo.pause();
+  gameVideo.src = '';
+  gameVideo.removeEventListener('ended', onVideoEnd);
 
-// ----------------------------------------------------------
-// showLoadingError — 加载失败时在加载画面显示错误提示
-// ----------------------------------------------------------
-function showLoadingError() {
-  const loadingText = document.querySelector('.loading-text');
-  if (loadingText) {
-    loadingText.textContent = '[ 错误：story.json 加载失败，请用本地服务器运行 ]';
-    loadingText.style.color = '#ff3366';
+  // 清除打字机定时器
+  if (typingTimer !== null) {
+    clearTimeout(typingTimer);
+    typingTimer = null;
   }
+
+  resetGameUI();
+  storyData = null;
+  currentNode = null;
+}
+
+// ----------------------------------------------------------
+// resetGameUI — 重置游戏界面到初始状态
+// ----------------------------------------------------------
+function resetGameUI() {
+  hideSubtitle();
+  hideChoices();
+  hideEnding();
+  subtitleText.classList.remove('typing-done');
+  videoPlaceholder.classList.add('hidden');
+  gameVideo.classList.remove('hidden');
 }
 
 // ----------------------------------------------------------
@@ -217,7 +206,7 @@ function restartGame() {
   playNode(storyData.startNode);
 }
 
-// --- 以下为界面显示/隐藏的辅助函数 ---
+// --- 界面显示/隐藏辅助函数 ---
 
 function showSubtitle() {
   subtitleArea.classList.remove('hidden');

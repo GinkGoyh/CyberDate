@@ -8,51 +8,188 @@
 </head>
 <body>
 
-  <!-- 加载画面 -->
-  <div id="loadingScreen" class="loading-screen">
-    <div class="loading-logo">CYBER<span>DATE</span></div>
-    <div class="loading-bar-wrap">
-      <div class="loading-bar"></div>
-    </div>
-    <div class="loading-text">正在连接霓虹城网络...</div>
+  <!-- ======================================================
+       主布局：左侧编辑面板 + 右侧游戏预览区
+       ====================================================== -->
+  <div id="appLayout" class="app-layout">
+
+    <!-- ========== 左侧编辑面板 ========== -->
+    <aside id="editorPanel" class="editor-panel">
+
+      <!-- 折叠按钮（绝对定位在面板右边缘） -->
+      <button id="togglePanelBtn" class="toggle-panel-btn" title="折叠/展开编辑面板">‹</button>
+
+      <!-- 面板头部 -->
+      <div class="editor-header">
+        <div class="editor-logo">CYBER<span>EDIT</span></div>
+        <div class="editor-subtitle">剧情编辑器</div>
+      </div>
+
+      <!-- 流程树区域 -->
+      <div class="flow-tree-wrap">
+        <div class="flow-tree-label">// 剧情流程树</div>
+        <div id="flowTree" class="flow-tree"></div>
+      </div>
+
+      <!-- 节点详情编辑区（手风琴，点击节点后展开） -->
+      <div id="nodeEditor" class="node-editor hidden">
+        <div class="node-editor-header">
+          <span id="nodeEditorTitle" class="node-editor-title">编辑节点</span>
+          <button id="closeNodeEditor" class="icon-btn" title="关闭">✕</button>
+        </div>
+
+        <!-- 视频上传 -->
+        <div class="editor-field">
+          <label class="field-label">视频文件</label>
+          <div class="video-upload-row">
+            <span id="videoStatus" class="video-status-text">未上传</span>
+            <button id="uploadVideoBtn" class="editor-btn cyan-btn">上传 MP4</button>
+            <input id="videoFileInput" type="file" accept="video/mp4" class="hidden" />
+          </div>
+          <!-- 小窗视频预览 -->
+          <video id="previewVideo" class="preview-video hidden" controls></video>
+        </div>
+
+        <!-- 字幕编辑 -->
+        <div class="editor-field">
+          <label class="field-label">字幕文字</label>
+          <textarea id="subtitleInput" class="editor-textarea" rows="3" placeholder="输入字幕内容..."></textarea>
+        </div>
+
+        <!-- 节点类型 -->
+        <div class="editor-field">
+          <label class="field-label">节点类型</label>
+          <div class="radio-group">
+            <label class="radio-label">
+              <input type="radio" name="nodeType" value="autoNext" /> 自动跳转
+            </label>
+            <label class="radio-label">
+              <input type="radio" name="nodeType" value="choices" /> 选项分支
+            </label>
+            <label class="radio-label">
+              <input type="radio" name="nodeType" value="ending" /> 结局
+            </label>
+          </div>
+        </div>
+
+        <!-- 自动跳转目标（autoNext 时显示） -->
+        <div id="autoNextField" class="editor-field hidden">
+          <label class="field-label">自动跳转到</label>
+          <select id="autoNextSelect" class="editor-select"></select>
+        </div>
+
+        <!-- 选项编辑（choices 时显示） -->
+        <div id="choicesField" class="editor-field hidden">
+          <label class="field-label">选项</label>
+          <div id="choicesList" class="choices-editor-list"></div>
+          <button id="addChoiceBtn" class="editor-btn dim-btn small-btn">+ 添加选项</button>
+        </div>
+
+        <!-- 结局标题（ending 时显示） -->
+        <div id="endingField" class="editor-field hidden">
+          <label class="field-label">结局标题</label>
+          <input id="endingTitleInput" type="text" class="editor-input" placeholder="TO BE CONTINUED" />
+          <label class="field-label" style="margin-top:8px">结局评分（可选）</label>
+          <input id="endingScoreInput" type="text" class="editor-input" placeholder="★★★★★" />
+        </div>
+
+        <!-- 节点操作按钮 -->
+        <div class="node-editor-actions">
+          <button id="deleteNodeBtn" class="editor-btn danger-btn">删除节点</button>
+        </div>
+      </div>
+
+      <!-- 底部操作栏 -->
+      <div class="editor-footer">
+        <button id="addNodeBtn" class="editor-btn purple-btn">+ 添加节点</button>
+        <button id="saveStoryBtn" class="editor-btn cyan-btn">保存配置</button>
+      </div>
+
+      <!-- 状态提示 -->
+      <div id="editorStatus" class="editor-status hidden"></div>
+
+    </aside>
+
+    <!-- ========== 右侧游戏预览区 ========== -->
+    <main id="gameArea" class="game-area">
+
+      <!-- 游戏区顶部工具栏 -->
+      <div id="gameToolbar" class="game-toolbar">
+        <span class="toolbar-title">// 游戏预览</span>
+        <button id="startGameBtn" class="toolbar-btn start-btn">▶ 开始游戏</button>
+        <button id="stopGameBtn" class="toolbar-btn stop-btn hidden">⏹ 停止</button>
+      </div>
+
+      <!-- 欢迎/空闲状态 -->
+      <div id="welcomeScreen" class="welcome-screen">
+        <div class="welcome-logo">CYBER<span>DATE</span></div>
+        <div class="welcome-tip">在左侧编辑剧情，点击 ▶ 开始游戏</div>
+        <div class="welcome-tip dim">需通过 server.py 启动本地服务器</div>
+      </div>
+
+      <!-- 游戏容器（运行时显示） -->
+      <div id="gameContainer" class="game-container hidden">
+
+        <!-- 全屏视频播放器 -->
+        <video id="gameVideo" class="game-video" playsinline></video>
+
+        <!-- 视频占位符（无视频时显示） -->
+        <div id="videoPlaceholder" class="video-placeholder hidden">
+          <div class="placeholder-icon">▶</div>
+          <div class="placeholder-text">[ 视频加载中 ]</div>
+        </div>
+
+        <!-- 扫描线特效遮罩 -->
+        <div class="scanlines"></div>
+
+        <!-- 字幕区域 -->
+        <div id="subtitleArea" class="subtitle-area hidden">
+          <div class="subtitle-border-top"></div>
+          <p id="subtitleText" class="subtitle-text"></p>
+        </div>
+
+        <!-- 选项按钮区域 -->
+        <div id="choicesArea" class="choices-area hidden"></div>
+
+        <!-- 结算画面 -->
+        <div id="endingScreen" class="ending-screen hidden">
+          <div class="ending-content">
+            <div class="ending-glitch" id="endingTitle">ENDING</div>
+            <div class="ending-score" id="endingScore">★★★☆☆</div>
+            <div class="ending-subtitle" id="endingSubtitle"></div>
+            <button id="restartBtn" class="restart-btn">[ 重新开始 ]</button>
+          </div>
+        </div>
+
+      </div>
+
+    </main>
   </div>
 
-  <!-- 主游戏容器 -->
-  <div id="gameContainer" class="game-container hidden">
-
-    <!-- 全屏视频播放器 -->
-    <video id="gameVideo" class="game-video" playsinline></video>
-
-    <!-- 视频占位符（无视频时显示） -->
-    <div id="videoPlaceholder" class="video-placeholder hidden">
-      <div class="placeholder-icon">▶</div>
-      <div class="placeholder-text">[ 视频加载中 ]</div>
-    </div>
-
-    <!-- 扫描线特效遮罩 -->
-    <div class="scanlines"></div>
-
-    <!-- 字幕区域 -->
-    <div id="subtitleArea" class="subtitle-area hidden">
-      <div class="subtitle-border-top"></div>
-      <p id="subtitleText" class="subtitle-text"></p>
-    </div>
-
-    <!-- 选项按钮区域 -->
-    <div id="choicesArea" class="choices-area hidden"></div>
-
-    <!-- 结算画面 -->
-    <div id="endingScreen" class="ending-screen hidden">
-      <div class="ending-content">
-        <div class="ending-glitch" id="endingTitle">ENDING</div>
-        <div class="ending-score" id="endingScore">★★★☆☆</div>
-        <div class="ending-subtitle" id="endingSubtitle"></div>
-        <button id="restartBtn" class="restart-btn">[ 重新开始 ]</button>
+  <!-- 添加节点对话框 -->
+  <div id="addNodeDialog" class="dialog-overlay hidden">
+    <div class="dialog-box">
+      <div class="dialog-title">// 添加新节点</div>
+      <div class="editor-field">
+        <label class="field-label">节点 ID（英文，如 scene_01）</label>
+        <input id="newNodeId" type="text" class="editor-input" placeholder="new_node" />
+      </div>
+      <div class="editor-field">
+        <label class="field-label">节点类型</label>
+        <div class="radio-group">
+          <label class="radio-label"><input type="radio" name="newNodeType" value="autoNext" checked /> 自动跳转</label>
+          <label class="radio-label"><input type="radio" name="newNodeType" value="choices" /> 选项分支</label>
+          <label class="radio-label"><input type="radio" name="newNodeType" value="ending" /> 结局</label>
+        </div>
+      </div>
+      <div class="dialog-actions">
+        <button id="confirmAddNode" class="editor-btn cyan-btn">确认添加</button>
+        <button id="cancelAddNode" class="editor-btn dim-btn">取消</button>
       </div>
     </div>
-
   </div>
 
   <script src="app.js"></script>
+  <script src="editor.js"></script>
 </body>
 </html>
