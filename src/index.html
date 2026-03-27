@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CyberDate — 霓虹城之约</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- 加载画面 -->
+  <div id="loadingScreen" class="loading-screen">
+    <div class="loading-logo">CYBER<span>DATE</span></div>
+    <div class="loading-bar-wrap">
+      <div class="loading-bar"></div>
+    </div>
+    <div class="loading-text">正在连接霓虹城网络...</div>
+  </div>
+
+  <!-- 主游戏容器 -->
+  <div id="gameContainer" class="game-container hidden">
+
+    <!-- 全屏视频播放器 -->
+    <video id="gameVideo" class="game-video" playsinline></video>
+
+    <!-- 视频占位符（无视频时显示） -->
+    <div id="videoPlaceholder" class="video-placeholder hidden">
+      <div class="placeholder-icon">▶</div>
+      <div class="placeholder-text">[ 视频加载中 ]</div>
+    </div>
+
+    <!-- 扫描线特效遮罩 -->
+    <div class="scanlines"></div>
+
+    <!-- 字幕区域 -->
+    <div id="subtitleArea" class="subtitle-area hidden">
+      <div class="subtitle-border-top"></div>
+      <p id="subtitleText" class="subtitle-text"></p>
+    </div>
+
+    <!-- 选项按钮区域 -->
+    <div id="choicesArea" class="choices-area hidden"></div>
+
+    <!-- 结算画面 -->
+    <div id="endingScreen" class="ending-screen hidden">
+      <div class="ending-content">
+        <div class="ending-glitch" id="endingTitle">ENDING</div>
+        <div class="ending-score" id="endingScore">★★★☆☆</div>
+        <div class="ending-subtitle" id="endingSubtitle"></div>
+        <button id="restartBtn" class="restart-btn">[ 重新开始 ]</button>
+      </div>
+    </div>
+
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+# 视频素材目录
+
+将视频文件（.mp4 格式）放在此目录下，文件名需与 story.json 中的路径对应。
+
+占位视频列表：
+- scene_01.mp4
+- scene_02a.mp4
+- scene_02b.mp4
+- scene_03a.mp4
+- scene_03b.mp4
+- ending_good.mp4
+- ending_true.mp4
+- ending_neutral.mp4
+- ending_bad.mp4
+
+注意：没有视频文件时，游戏会显示占位符画面并自动触发字幕和选项。
