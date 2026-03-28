@@ -54,6 +54,7 @@ html, body {
   width: 100vw;
   height: 100vh;
   overflow: hidden;
+  position: relative;
 }
 
 /* ===================================================
@@ -81,19 +82,13 @@ html, body {
   border-right: none;
 }
 
-.editor-panel.collapsed .toggle-panel-btn {
-  left: 0;
-  border-radius: 0 4px 4px 0;
-  border-left: none;
-}
-
-/* 折叠/展开按钮 */
+/* 折叠/展开按钮（固定在面板右侧，随面板宽度动态跟随） */
 .toggle-panel-btn {
   position: absolute;
-  right: -28px;
+  left: var(--panel-width);
   top: 50%;
   transform: translateY(-50%);
-  z-index: 100;
+  z-index: 200;
   width: 28px;
   height: 48px;
   background-color: var(--bg-editor);
@@ -106,7 +101,7 @@ html, body {
   align-items: center;
   justify-content: center;
   border-radius: 0 4px 4px 0;
-  transition: all 0.2s ease;
+  transition: left var(--transition), background-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .toggle-panel-btn:hover {
@@ -120,6 +115,35 @@ html, body {
   padding: 16px 16px 12px;
   border-bottom: 1px solid var(--border-dim);
   flex-shrink: 0;
+}
+
+.editor-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* 截图工具链接按钮 */
+.tool-link-btn {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  color: var(--neon-cyan);
+  background: rgba(0, 255, 255, 0.06);
+  border: 1px solid var(--neon-cyan-dim);
+  padding: 3px 8px;
+  border-radius: 3px;
+  text-decoration: none;
+  letter-spacing: 0.05em;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.tool-link-btn:hover {
+  background: rgba(0, 255, 255, 0.15);
+  border-color: var(--neon-cyan);
+  box-shadow: 0 0 10px var(--neon-cyan);
+  color: #fff;
+  text-shadow: 0 0 6px var(--neon-cyan);
 }
 
 .editor-logo {
@@ -762,15 +786,7 @@ html, body {
   background-color: #000;
 }
 
-/* --- 全屏视频（相对游戏容器全屏） --- */
-.game-video {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  z-index: 1;
-}
+/* --- 全屏视频（相对游戏容器全屏，比例由 JS 控制） --- */
 
 /* --- 视频占位符（无视频文件时显示） --- */
 .video-placeholder {
@@ -1091,4 +1107,171 @@ html, body {
     transform: translate(3px, 0);
   }
   95% { transform: translate(0); }
+}
+
+/* ===================================================
+   视频比例设置区
+   =================================================== */
+.aspect-ratio-bar {
+  border-top: 1px solid var(--border-dim);
+  flex-shrink: 0;
+}
+
+/* 折叠触发按钮（占满一行，点击展开/收起） */
+.aspect-ratio-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--text-dim);
+  letter-spacing: 0.1em;
+  text-align: left;
+  transition: background 0.15s;
+}
+
+.aspect-ratio-toggle:hover {
+  background: rgba(155, 89, 255, 0.06);
+  color: var(--text-primary);
+}
+
+/* 当前比例标签（显示在标题右侧） */
+.aspect-current-label {
+  margin-left: auto;
+  font-size: 0.68rem;
+  color: var(--neon-purple);
+  letter-spacing: 0.05em;
+}
+
+/* 展开/收起箭头 */
+.aspect-chevron {
+  font-size: 1rem;
+  color: var(--text-dim);
+  transition: transform 0.2s ease;
+  line-height: 1;
+}
+
+.aspect-ratio-bar.open .aspect-chevron {
+  transform: rotate(90deg);
+}
+
+/* 展开面板 */
+.aspect-ratio-panel {
+  padding: 0 12px 10px;
+}
+
+/* 按钮单行排列，超出滚动 */
+.aspect-ratio-row {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 5px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.aspect-ratio-row::-webkit-scrollbar {
+  display: none;
+}
+
+/* 比例切换按钮 */
+.aspect-btn {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  padding: 4px 9px;
+  background: transparent;
+  border: 1px solid var(--border-dim);
+  color: var(--text-dim);
+  cursor: pointer;
+  border-radius: 3px;
+  letter-spacing: 0.05em;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.aspect-btn:hover {
+  border-color: var(--neon-purple-dim);
+  color: var(--text-primary);
+}
+
+.aspect-btn.active {
+  border-color: var(--neon-purple);
+  color: var(--neon-purple);
+  background: rgba(155, 89, 255, 0.1);
+  box-shadow: 0 0 6px rgba(155, 89, 255, 0.25);
+}
+
+/* 自定义比例输入行 */
+.custom-ratio-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.ratio-input {
+  width: 44px;
+  background-color: var(--bg-editor-field);
+  border: 1px solid var(--border-dim);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  padding: 4px 6px;
+  text-align: center;
+  outline: none;
+  border-radius: 3px;
+}
+
+.ratio-input:focus {
+  border-color: var(--neon-purple-dim);
+}
+
+.ratio-sep {
+  color: var(--text-dim);
+  font-size: 1rem;
+}
+
+/* ===================================================
+   视频比例模式（作用于 .game-video）
+   =================================================== */
+
+/* 默认：适应（完整显示，四周加黑边） */
+.game-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  z-index: 1;
+}
+
+/* 填充模式（裁剪铺满） */
+.game-video.ratio-cover {
+  object-fit: cover;
+  max-width: 100%;
+  max-height: 100%;
+  width: 100%;
+  height: 100%;
+  left: 0;
+  top: 0;
+  transform: none;
+}
+
+/* 固定宽高比模式（4:3 / 16:9 / 21:9 / 自定义）
+   视频保持指定比例居中，不裁剪，超出部分为黑边 */
+.game-video.ratio-fixed {
+  object-fit: fill;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  /* 居中 */
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
 }

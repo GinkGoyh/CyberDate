@@ -13,15 +13,18 @@
        ====================================================== -->
   <div id="appLayout" class="app-layout">
 
+    <!-- 折叠按钮（在布局根层，贴着面板右边缘） -->
+    <button id="togglePanelBtn" class="toggle-panel-btn" title="折叠/展开编辑面板">‹</button>
+
     <!-- ========== 左侧编辑面板 ========== -->
     <aside id="editorPanel" class="editor-panel">
 
-      <!-- 折叠按钮（绝对定位在面板右边缘） -->
-      <button id="togglePanelBtn" class="toggle-panel-btn" title="折叠/展开编辑面板">‹</button>
-
       <!-- 面板头部 -->
       <div class="editor-header">
-        <div class="editor-logo">CYBER<span>EDIT</span></div>
+        <div class="editor-header-row">
+          <div class="editor-logo">CYBER<span>EDIT</span></div>
+          <a href="tools/framesnap/index.html" target="_blank" class="tool-link-btn" title="截图工具">📷 截图</a>
+        </div>
         <div class="editor-subtitle">剧情编辑器</div>
       </div>
 
@@ -103,6 +106,31 @@
       <div class="editor-footer">
         <button id="addNodeBtn" class="editor-btn purple-btn">+ 添加节点</button>
         <button id="saveStoryBtn" class="editor-btn cyan-btn">保存配置</button>
+      </div>
+
+      <!-- 视频比例设置（可折叠，默认收起） -->
+      <div class="aspect-ratio-bar">
+        <button id="aspectRatioToggle" class="aspect-ratio-toggle">
+          <span>// 视频比例</span>
+          <span id="aspectRatioCurrent" class="aspect-current-label">适应</span>
+          <span class="aspect-chevron">›</span>
+        </button>
+        <div id="aspectRatioPanel" class="aspect-ratio-panel hidden">
+          <div class="aspect-ratio-row">
+            <button class="aspect-btn" data-ratio="cover" title="铺满（裁剪）">填充</button>
+            <button class="aspect-btn active" data-ratio="contain" title="完整显示（加黑边）">适应</button>
+            <button class="aspect-btn" data-ratio="4/3" title="4:3">4:3</button>
+            <button class="aspect-btn" data-ratio="16/9" title="16:9">16:9</button>
+            <button class="aspect-btn" data-ratio="21/9" title="21:9">21:9</button>
+            <button class="aspect-btn" data-ratio="custom" title="自定义宽高比">自定</button>
+          </div>
+          <div id="customRatioRow" class="custom-ratio-row hidden">
+            <input id="customRatioW" class="ratio-input" type="number" min="1" max="99" value="16" />
+            <span class="ratio-sep">:</span>
+            <input id="customRatioH" class="ratio-input" type="number" min="1" max="99" value="9" />
+            <button id="applyCustomRatio" class="editor-btn cyan-btn small-btn">应用</button>
+          </div>
+        </div>
       </div>
 
       <!-- 状态提示 -->

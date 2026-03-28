@@ -1,0 +1,347 @@
+/* ===== CSS 变量：统一主色调 ===== */
+:root {
+  --bg-dark: #0a0a0f;
+  --bg-card: #1a0a2e;
+  --bg-card-hover: #2a1a3e;
+  --neon-purple: #9b59ff;
+  --neon-cyan: #00ffff;
+  --text-primary: #e0e0e0;
+  --text-secondary: #888;
+  --border-color: #2a1a3e;
+  --glow-purple: 0 0 10px rgba(155, 89, 255, 0.5);
+  --glow-cyan: 0 0 10px rgba(0, 255, 255, 0.5);
+}
+
+/* ===== 基础重置 ===== */
+*,
+*::before,
+*::after {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: -apple-system, "PingFang SC", "Microsoft YaHei", monospace;
+  background-color: var(--bg-dark);
+  color: var(--text-primary);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow-x: hidden;
+}
+
+/* ===== 顶部标题栏 ===== */
+.header {
+  text-align: center;
+  padding: 24px 16px 8px;
+}
+
+.logo {
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: var(--text-primary);
+}
+
+.logo-accent {
+  color: var(--neon-cyan);
+  text-shadow: var(--glow-cyan);
+}
+
+.subtitle {
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin-top: 4px;
+  letter-spacing: 4px;
+}
+
+/* ===== 主内容区域 ===== */
+.main {
+  width: 100%;
+  max-width: 960px;
+  padding: 16px;
+  flex: 1;
+}
+
+/* ===== 上传区域 ===== */
+.upload-zone {
+  border: 2px dashed var(--neon-purple);
+  border-radius: 12px;
+  padding: 64px 32px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  background: var(--bg-card);
+  margin-top: 32px;
+}
+
+.upload-zone:hover,
+.upload-zone.drag-over {
+  border-color: var(--neon-cyan);
+  background: var(--bg-card-hover);
+  box-shadow: var(--glow-cyan);
+}
+
+.upload-icon {
+  font-size: 48px;
+  color: var(--neon-purple);
+  margin-bottom: 16px;
+  opacity: 0.7;
+}
+
+.upload-text {
+  font-size: 18px;
+  color: var(--text-primary);
+  margin-bottom: 8px;
+}
+
+.upload-or {
+  color: var(--text-secondary);
+  font-size: 13px;
+  margin: 12px 0;
+}
+
+.upload-hint {
+  color: var(--text-secondary);
+  font-size: 12px;
+  margin-top: 16px;
+}
+
+/* ===== 按钮通用样式 ===== */
+.btn {
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 14px;
+  font-family: inherit;
+  transition: all 0.2s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.btn-primary {
+  background: var(--neon-purple);
+  color: #fff;
+  padding: 10px 24px;
+  font-size: 15px;
+  box-shadow: var(--glow-purple);
+}
+
+.btn-primary:hover {
+  background: #b07aff;
+  box-shadow: 0 0 20px rgba(155, 89, 255, 0.7);
+}
+
+/* ===== 播放器区域 ===== */
+.player-zone {
+  margin-top: 16px;
+}
+
+.video-wrapper {
+  background: #000;
+  border-radius: 8px;
+  overflow: hidden;
+  line-height: 0;
+}
+
+.video-wrapper video {
+  width: 100%;
+  display: block;
+  border-radius: 8px;
+}
+
+/* ===== 进度条 ===== */
+.progress-bar-container {
+  position: relative;
+  height: 6px;
+  background: #1e1e2e;
+  border-radius: 3px;
+  margin-top: 12px;
+  cursor: pointer;
+}
+
+.progress-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--neon-purple), var(--neon-cyan));
+  border-radius: 3px;
+  width: 0%;
+  pointer-events: none;
+  transition: width 0.05s linear;
+}
+
+/* 透明的 range input 覆盖在进度条上，用于拖动定位 */
+.progress-bar-input {
+  position: absolute;
+  top: -6px;
+  left: 0;
+  width: 100%;
+  height: 18px;
+  opacity: 0;
+  cursor: pointer;
+  margin: 0;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+/* ===== 控制栏 ===== */
+.controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 0;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.controls-left,
+.controls-center,
+.controls-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* 时间显示 */
+.time-display {
+  font-size: 13px;
+  color: var(--neon-cyan);
+  font-family: "Courier New", monospace;
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+
+/* 控制按钮 */
+.btn-control {
+  background: var(--bg-card);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+  padding: 8px 14px;
+  font-size: 14px;
+}
+
+.btn-control:hover {
+  border-color: var(--neon-purple);
+  color: var(--neon-purple);
+}
+
+/* 播放按钮特殊样式 */
+.btn-play {
+  padding: 8px 18px;
+  font-size: 16px;
+  border-color: var(--neon-purple);
+  color: var(--neon-purple);
+}
+
+.btn-play:hover {
+  box-shadow: var(--glow-purple);
+}
+
+/* 截图按钮：醒目主色调 */
+.btn-capture {
+  background: linear-gradient(135deg, var(--neon-purple), #7b2fff);
+  color: #fff;
+  padding: 8px 20px;
+  font-size: 15px;
+  font-weight: 600;
+  box-shadow: var(--glow-purple);
+  letter-spacing: 1px;
+}
+
+.btn-capture:hover {
+  background: linear-gradient(135deg, #b07aff, var(--neon-purple));
+  box-shadow: 0 0 20px rgba(155, 89, 255, 0.8);
+  transform: scale(1.05);
+}
+
+/* 截图按钮按下动画 */
+.btn-capture.flash {
+  animation: captureFlash 0.3s ease;
+}
+
+@keyframes captureFlash {
+  0% { box-shadow: 0 0 10px rgba(155, 89, 255, 0.5); }
+  50% { box-shadow: 0 0 30px rgba(0, 255, 255, 0.9); background: var(--neon-cyan); color: #000; }
+  100% { box-shadow: 0 0 10px rgba(155, 89, 255, 0.5); }
+}
+
+/* 切换视频按钮 */
+.btn-switch {
+  cursor: pointer;
+  font-size: 16px;
+}
+
+/* ===== 截图历史区域 ===== */
+.history-zone {
+  margin-top: 32px;
+  padding-top: 24px;
+  border-top: 1px solid var(--border-color);
+}
+
+.history-title {
+  font-size: 16px;
+  color: var(--neon-cyan);
+  text-shadow: var(--glow-cyan);
+  margin-bottom: 16px;
+  letter-spacing: 2px;
+}
+
+.history-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 12px;
+}
+
+/* 历史缩略图卡片 */
+.history-item {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  overflow: hidden;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.history-item:hover {
+  border-color: var(--neon-purple);
+  box-shadow: var(--glow-purple);
+  transform: translateY(-2px);
+}
+
+.history-item img {
+  width: 100%;
+  display: block;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+
+.history-item-info {
+  padding: 6px 8px;
+  font-size: 11px;
+  color: var(--text-secondary);
+  font-family: "Courier New", monospace;
+  text-align: center;
+}
+
+/* ===== 底部快捷键提示 ===== */
+.footer {
+  padding: 12px 16px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-secondary);
+  display: flex;
+  gap: 24px;
+  justify-content: center;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--border-color);
+  width: 100%;
+  max-width: 960px;
+}
+
+/* ===== 工具类 ===== */
+.hidden {
+  display: none !important;
+}

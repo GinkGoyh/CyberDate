@@ -353,6 +353,8 @@ function bindEditorEvents() {
     isPanelCollapsed = !isPanelCollapsed;
     editorPanel.classList.toggle('collapsed', isPanelCollapsed);
     togglePanelBtn.textContent = isPanelCollapsed ? '›' : '‹';
+    // 按钮跟随面板宽度移动
+    togglePanelBtn.style.left = isPanelCollapsed ? '0px' : 'var(--panel-width)';
   });
 
   // 关闭节点编辑区
@@ -540,3 +542,97 @@ function showStatus(msg, type) {
     editorStatus.classList.add('hidden');
   }, 3000);
 }
+
+// ==========================================================
+// 视频比例控制
+// ==========================================================
+
+const customRatioRow    = document.getElementById('customRatioRow');
+const customRatioW      = document.getElementById('customRatioW');
+const customRatioH      = document.getElementById('customRatioH');
+const applyCustomRatio  = document.getElementById('applyCustomRatio');
+const aspectRatioBar    = document.querySelector('.aspect-ratio-bar');
+const aspectRatioToggle = document.getElementById('aspectRatioToggle');
+const aspectRatioPanel  = document.getElementById('aspectRatioPanel');
+const aspectCurrentLabel= document.getElementById('aspectRatioCurrent');
+
+// 比例选项的显示名称
+const RATIO_LABELS = {
+  cover: '填充', contain: '适应',
+  '4/3': '4:3', '16/9': '16:9', '21/9': '21:9'
+};
+
+// ----------------------------------------------------------
+// applyAspectRatio — 将比例模式应用到 gameVideo 元素
+// ratio: 'cover' | 'contain' | '4/3' | '16/9' | '21/9' | 'W/H'（自定义）
+// ----------------------------------------------------------
+function applyAspectRatio(ratio) {
+  const video = document.getElementById('gameVideo');
+  if (!video) return;
+
+  // 重置所有比例相关的 class 和内联样式
+  video.classList.remove('ratio-cover', 'ratio-fixed');
+  video.style.aspectRatio = '';
+
+  if (ratio === 'cover') {
+    video.classList.add('ratio-cover');
+  } else if (ratio === 'contain') {
+    // contain：完整显示，object-fit:contain，无额外 class
+  } else {
+    // 固定宽高比（4/3、16/9、21/9 或自定义）
+    video.classList.add('ratio-fixed');
+    video.style.aspectRatio = ratio;
+  }
+
+  // 更新标题栏里的当前比例标签
+  aspectCurrentLabel.textContent = RATIO_LABELS[ratio] || ratio.replace('/', ':');
+}
+
+// ----------------------------------------------------------
+// 折叠/展开比例面板
+// ----------------------------------------------------------
+aspectRatioToggle.addEventListener('click', () => {
+  const isOpen = !aspectRatioPanel.classList.contains('hidden');
+  aspectRatioPanel.classList.toggle('hidden', isOpen);
+  aspectRatioBar.classList.toggle('open', !isOpen);
+});
+
+// ----------------------------------------------------------
+// 绑定比例按钮事件
+// ----------------------------------------------------------
+document.querySelectorAll('.aspect-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const ratio = btn.dataset.ratio;
+
+    // 高亮当前按钮
+    document.querySelectorAll('.aspect-btn').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+
+    if (ratio === 'custom') {
+      // 显示自定义输入行，等待用户点应用
+      customRatioRow.classList.remove('hidden');
+    } else {
+      customRatioRow.classList.add('hidden');
+      applyAspectRatio(ratio);
+    }
+  });
+});
+
+// ----------------------------------------------------------
+// 应用自定义比例
+// ----------------------------------------------------------
+applyCustomRatio.addEventListener('click', () => {
+  const w = parseInt(customRatioW.value, 10);
+  const h = parseInt(customRatioH.value, 10);
+  if (!w || !h || w <= 0 || h <= 0) {
+    showStatus('请输入有效的宽高比数值', 'error');
+    return;
+  }
+  applyAspectRatio(`${w}/${h}`);
+  showStatus(`比例已设为 ${w}:${h}`, 'success');
+});
+
+// ----------------------------------------------------------
+// 初始化：默认 contain（适应）
+// ----------------------------------------------------------
+applyAspectRatio('contain');

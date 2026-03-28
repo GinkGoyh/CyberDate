@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FrameSnap - 视频定帧截图工具</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- 顶部标题栏 -->
+  <header class="header">
+    <h1 class="logo">Frame<span class="logo-accent">Snap</span></h1>
+    <p class="subtitle">视频定帧截图工具</p>
+  </header>
+
+  <!-- 主内容区域 -->
+  <main class="main">
+    <!-- 上传区域（未加载视频时显示） -->
+    <div class="upload-zone" id="uploadZone">
+      <div class="upload-icon">&#9654;</div>
+      <p class="upload-text">拖拽视频文件到此处</p>
+      <p class="upload-or">或</p>
+      <label class="btn btn-primary upload-btn">
+        选择视频
+        <input type="file" id="fileInput" accept="video/mp4,video/*" hidden>
+      </label>
+      <p class="upload-hint">支持 MP4 等常见视频格式</p>
+    </div>
+
+    <!-- 播放器区域（加载视频后显示） -->
+    <div class="player-zone hidden" id="playerZone">
+      <div class="video-wrapper">
+        <video id="video" preload="auto"></video>
+      </div>
+
+      <!-- 进度条 -->
+      <div class="progress-bar-container" id="progressContainer">
+        <div class="progress-bar-fill" id="progressFill"></div>
+        <input type="range" class="progress-bar-input" id="progressInput" min="0" max="1000" value="0" step="1">
+      </div>
+
+      <!-- 控制栏 -->
+      <div class="controls">
+        <div class="controls-left">
+          <span class="time-display" id="timeDisplay">00:00.000 / 00:00.000</span>
+        </div>
+        <div class="controls-center">
+          <button class="btn btn-control" id="btnPrevFrame" title="后退1帧 (←)">&#9664;&#9664;</button>
+          <button class="btn btn-control btn-play" id="btnPlay" title="播放/暂停 (空格)">&#9654;</button>
+          <button class="btn btn-control" id="btnNextFrame" title="前进1帧 (→)">&#9654;&#9654;</button>
+        </div>
+        <div class="controls-right">
+          <button class="btn btn-capture" id="btnCapture" title="截图 (S)">&#128247; 截图</button>
+          <label class="btn btn-control btn-switch" title="切换视频">
+            &#128193;
+            <input type="file" id="fileSwitch" accept="video/mp4,video/*" hidden>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <!-- 截图历史区域 -->
+    <div class="history-zone hidden" id="historyZone">
+      <h2 class="history-title">截图历史</h2>
+      <div class="history-grid" id="historyGrid"></div>
+    </div>
+  </main>
+
+  <!-- 用于截图的离屏 Canvas -->
+  <canvas id="captureCanvas" style="display:none;"></canvas>
+
+  <!-- 快捷键提示 -->
+  <footer class="footer">
+    <span>空格 播放/暂停</span>
+    <span>← → 逐帧</span>
+    <span>S 截图</span>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -10,8 +10,14 @@
       "video": "videos/reaction.mp4",
       "subtitle": "她轻声说：我以为你不会来这种场合…我可以邀请你一起跳支舞吗？",
       "choices": [
-        { "text": "可以", "next": "stand_up" },
-        { "text": "非常愿意", "next": "stand_up" }
+        {
+          "text": "可以",
+          "next": "stand_up"
+        },
+        {
+          "text": "非常愿意",
+          "next": "stand_up"
+        }
       ]
     },
     "stand_up": {
@@ -23,8 +29,14 @@
       "video": "videos/dance_start.mp4",
       "subtitle": "她的舞步轻盈，每一次旋转都离你更近了一些…",
       "choices": [
-        { "text": "把她拉近一点", "next": "close_dance" },
-        { "text": "在她耳边低语", "next": "close_dance" }
+        {
+          "text": "把她拉近一点",
+          "next": "close_dance"
+        },
+        {
+          "text": "在她耳边低语",
+          "next": "close_dance"
+        }
       ]
     },
     "close_dance": {
@@ -36,8 +48,14 @@
       "video": "videos/whisper.mp4",
       "subtitle": "她在你耳边说：指挥官…今晚别走了好吗？",
       "choices": [
-        { "text": "不走", "next": "finale" },
-        { "text": "看你表现", "next": "finale" }
+        {
+          "text": "不走",
+          "next": "finale"
+        },
+        {
+          "text": "看你表现",
+          "next": "finale"
+        }
       ]
     },
     "finale": {
