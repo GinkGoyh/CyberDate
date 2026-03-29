@@ -1,0 +1,5 @@
+.DS_Store
+saves/
+src/videos/*.mp4
+src/videos/*.mov
+!src/videos/.gitkeep

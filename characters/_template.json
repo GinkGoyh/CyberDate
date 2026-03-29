@@ -1,0 +1,20 @@
+{
+  "id": "",
+  "name": "",
+  "reference_images": [],
+  "features": {
+    "hair": "",
+    "face": "",
+    "eyes": "",
+    "accessories": "",
+    "outfit_upper": "",
+    "outfit_lower": "",
+    "tattoo": "",
+    "body_type": "",
+    "skin_tone": "",
+    "other": ""
+  },
+  "immutable": [],
+  "scene_style": "",
+  "notes": ""
+}

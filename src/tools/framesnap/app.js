@@ -11,6 +11,7 @@ const timeDisplay = document.getElementById('timeDisplay');
 const btnPlay = document.getElementById('btnPlay');
 const btnPrevFrame = document.getElementById('btnPrevFrame');
 const btnNextFrame = document.getElementById('btnNextFrame');
+const btnLastFrame = document.getElementById('btnLastFrame');
 const btnCapture = document.getElementById('btnCapture');
 const historyZone = document.getElementById('historyZone');
 const historyGrid = document.getElementById('historyGrid');
@@ -88,6 +89,54 @@ const handleDrop = (e) => {
 document.body.addEventListener('dragover', handleDragOver);
 document.body.addEventListener('dragleave', handleDragLeave);
 document.body.addEventListener('drop', handleDrop);
+
+// ===== 通过 URL 参数加载视频 =====
+
+/** 从 URL 路径直接加载视频（用于编辑器跳转） */
+const loadVideoFromUrl = (videoPath, seekToEnd) => {
+  // 相对于 framesnap 目录，视频在 ../../videos/xxx.mp4
+  const resolvedPath = '../../' + videoPath;
+  video.src = resolvedPath;
+  video.load();
+
+  video.addEventListener('loadedmetadata', () => {
+    uploadZone.classList.add('hidden');
+    playerZone.classList.remove('hidden');
+    updateTimeDisplay();
+
+    if (seekToEnd) {
+      // 跳到最后一帧（减去一帧的时长，确保不超出）
+      video.currentTime = Math.max(video.duration - FRAME_DURATION, 0);
+      video.pause();
+    }
+  }, { once: true });
+
+  video.addEventListener('error', () => {
+    console.error('无法加载视频：', resolvedPath);
+  }, { once: true });
+};
+
+/** 检查 URL 参数并自动加载视频 */
+(() => {
+  const params = new URLSearchParams(window.location.search);
+  const videoParam = params.get('video');
+  if (videoParam) {
+    const seekToEnd = params.get('seek') === 'end';
+    loadVideoFromUrl(videoParam, seekToEnd);
+  }
+})();
+
+// ===== 跳到末帧 =====
+
+/** 跳转到视频最后一帧 */
+const seekToLastFrame = () => {
+  if (!video.duration) return;
+  video.pause();
+  video.currentTime = Math.max(video.duration - FRAME_DURATION, 0);
+  updateProgress();
+};
+
+btnLastFrame.addEventListener('click', seekToLastFrame);
 
 // ===== 时间格式化 =====
 
@@ -273,6 +322,10 @@ document.addEventListener('keydown', (e) => {
     case 'KeyS': // S键：截图
       e.preventDefault();
       captureFrame();
+      break;
+    case 'End': // End键：跳到末帧
+      e.preventDefault();
+      seekToLastFrame();
       break;
   }
 });

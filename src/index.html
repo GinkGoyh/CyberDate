@@ -18,14 +18,33 @@
 
     <!-- ========== 左侧编辑面板 ========== -->
     <aside id="editorPanel" class="editor-panel">
+      <!-- 右边缘拖拽调宽手柄 -->
+      <div id="panelResizeHandle" class="panel-resize-handle"></div>
 
       <!-- 面板头部 -->
       <div class="editor-header">
         <div class="editor-header-row">
           <div class="editor-logo">CYBER<span>EDIT</span></div>
-          <a href="tools/framesnap/index.html" target="_blank" class="tool-link-btn" title="截图工具">📷 截图</a>
+          <button id="framesnapLink" class="tool-link-btn" title="截图工具">📷</button>
+          <button id="hardRefreshBtn" class="tool-link-btn" title="强制刷新页面（清除缓存）">🔃</button>
+          <a href="/characters.html" class="tool-link-btn" title="角色库">👤</a>
         </div>
         <div class="editor-subtitle">剧情编辑器</div>
+      </div>
+
+      <!-- 已选角色提示栏 -->
+      <div id="selectedCharBar" class="selected-char-bar hidden">
+        <div class="selected-char-info">
+          <img id="selectedCharThumb" class="selected-char-thumb" src="" alt="" />
+          <div class="selected-char-text">
+            <span class="selected-char-label">当前角色</span>
+            <span id="selectedCharName" class="selected-char-name">—</span>
+          </div>
+        </div>
+        <div class="selected-char-actions">
+          <a href="/characters.html" class="selected-char-btn" title="更换角色">切换</a>
+          <button id="clearCharBtn" class="selected-char-btn dim" title="取消选择">✕</button>
+        </div>
       </div>
 
       <!-- 流程树区域 -->
@@ -41,16 +60,18 @@
           <button id="closeNodeEditor" class="icon-btn" title="关闭">✕</button>
         </div>
 
-        <!-- 视频上传 -->
+        <!-- 视频文件 -->
         <div class="editor-field">
           <label class="field-label">视频文件</label>
-          <div class="video-upload-row">
-            <span id="videoStatus" class="video-status-text">未上传</span>
-            <button id="uploadVideoBtn" class="editor-btn cyan-btn">上传 MP4</button>
-            <input id="videoFileInput" type="file" accept="video/mp4" class="hidden" />
+          <div class="video-path-row">
+            <input id="videoPathInput" type="text" class="editor-input video-path-input" placeholder="videos/xxx.mp4" />
+            <button id="uploadVideoBtn" class="editor-btn cyan-btn small-btn">上传</button>
+            <button id="removeVideoBtn" class="editor-btn danger-btn small-btn hidden">移除</button>
+            <input id="videoFileInput" type="file" accept="video/mp4,video/quicktime,video/mov,.mp4,.mov" class="hidden" />
           </div>
           <!-- 小窗视频预览 -->
           <video id="previewVideo" class="preview-video hidden" controls></video>
+          <div id="videoPlaceholderTip" class="video-placeholder-tip hidden">未配置视频</div>
         </div>
 
         <!-- 字幕编辑 -->
@@ -83,9 +104,49 @@
 
         <!-- 选项编辑（choices 时显示） -->
         <div id="choicesField" class="editor-field hidden">
-          <label class="field-label">选项</label>
-          <div id="choicesList" class="choices-editor-list"></div>
-          <button id="addChoiceBtn" class="editor-btn dim-btn small-btn">+ 添加选项</button>
+
+          <!-- 分支模式开关 -->
+          <div class="branch-mode-bar">
+            <label class="field-label" style="margin-bottom:0">分支模式</label>
+            <div class="branch-toggle-wrap">
+              <button id="branchModeToggle" class="branch-toggle fake" data-mode="fake">
+                <span class="branch-toggle-thumb"></span>
+              </button>
+              <span id="branchModeLabel" class="branch-mode-label fake-label">假分支</span>
+            </div>
+          </div>
+
+          <!-- 假分支面板 -->
+          <div id="fakeBranchPanel" class="branch-panel">
+            <div class="editor-field">
+              <label class="field-label">选项 A 文字</label>
+              <input id="fakeChoiceA" type="text" class="editor-input" placeholder="选项A" />
+            </div>
+            <div class="editor-field">
+              <label class="field-label">选项 B 文字</label>
+              <input id="fakeChoiceB" type="text" class="editor-input" placeholder="选项B" />
+            </div>
+            <div class="editor-field">
+              <label class="field-label">下一个节点</label>
+              <select id="fakeNextSelect" class="editor-select"></select>
+            </div>
+          </div>
+
+          <!-- 真分支面板 -->
+          <div id="realBranchPanel" class="branch-panel hidden">
+            <div class="real-branch-group">
+              <div class="real-branch-header">选项 A</div>
+              <input id="realChoiceAText" type="text" class="editor-input" placeholder="选项A文字" />
+              <label class="field-label mini-label">下一个节点</label>
+              <select id="realChoiceANext" class="editor-select"></select>
+            </div>
+            <div class="real-branch-group">
+              <div class="real-branch-header">选项 B</div>
+              <input id="realChoiceBText" type="text" class="editor-input" placeholder="选项B文字" />
+              <label class="field-label mini-label">下一个节点</label>
+              <select id="realChoiceBNext" class="editor-select"></select>
+            </div>
+          </div>
         </div>
 
         <!-- 结局标题（ending 时显示） -->
@@ -104,8 +165,16 @@
 
       <!-- 底部操作栏 -->
       <div class="editor-footer">
-        <button id="addNodeBtn" class="editor-btn purple-btn">+ 添加节点</button>
-        <button id="saveStoryBtn" class="editor-btn cyan-btn">保存配置</button>
+        <div class="footer-row-main">
+          <button id="aiGenerateBtn" class="editor-btn ai-btn" title="使用 AI 自动生成剧情">🤖 AI 生成</button>
+          <button id="addNodeBtn" class="editor-btn purple-btn">+ 节点</button>
+          <button id="saveStoryBtn" class="editor-btn cyan-btn">💾 保存</button>
+        </div>
+        <div class="footer-row-aux">
+          <button id="consistencyCheckBtn" class="editor-btn teal-btn" title="检查剧情是否与角色设定一致">🔍 一致性检查</button>
+          <button id="storySlotsBtn" class="editor-btn gold-btn" title="存档管理：保存/加载/删除剧情存档">📁 存档管理</button>
+          <button id="resetStoryBtn" class="editor-btn dim-btn" title="清除本地缓存，恢复原始配置">↩ 重置</button>
+        </div>
       </div>
 
       <!-- 视频比例设置（可折叠，默认收起） -->
@@ -133,9 +202,123 @@
         </div>
       </div>
 
+
+      <!-- AI 生成剧情对话框 -->
+
+      <!-- 存档管理弹窗 -->
+      <div id="slotsDialog" class="modal-overlay hidden">
+        <div class="slots-dialog">
+          <h3>💾 存档管理</h3>
+          <p class="slots-desc">保存当前剧情编辑进度，随时恢复到任意存档点</p>
+          <div class="slot-save-section">
+            <label class="slot-save-label" for="slotNameInput">存档名称</label>
+            <div class="slot-save-row">
+              <input type="text" id="slotNameInput" placeholder="为当前剧情起个名字（留空则自动命名）" maxlength="30" />
+              <button id="slotSaveBtn" class="editor-btn cyan-btn">💾 保存</button>
+            </div>
+          </div>
+          <div id="slotsList" class="slots-list">
+            <div class="slots-loading">加载中...</div>
+          </div>
+          <div class="slots-footer">
+            <span class="slots-tip">💡 AI 生成剧情前会自动创建备份存档</span>
+            <button id="slotsCloseBtn" class="editor-btn dim-btn">关闭</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="aiStoryDialog" class="modal-overlay hidden">
+        <div class="modal-dialog ai-story-dialog">
+          <div class="modal-header">
+            <h3>🤖 AI 剧情生成</h3>
+            <button id="closeAiDialog" class="modal-close">✕</button>
+          </div>
+
+          <div class="modal-body">
+            <!-- 角色信息 -->
+            <div id="aiCharInfo" class="ai-char-info">
+              <span class="ai-label">当前角色：</span>
+              <span id="aiCharName" class="ai-char-name">未选择</span>
+            </div>
+
+            <!-- AI 模型选择 -->
+            <div class="ai-field">
+              <label class="ai-label">AI 模型</label>
+              <select id="aiProviderSelect" class="editor-input">
+                <option value="claude">Claude (本地部署)</option>
+                <option value="gemini">Gemini</option>
+              </select>
+              <div id="aiProviderStatus" class="ai-provider-status"></div>
+            </div>
+
+            <!-- 氛围选择 -->
+            <div class="ai-field">
+              <label class="ai-label">氛围风格</label>
+              <div class="ai-mood-grid">
+                <button class="ai-mood-btn active" data-mood="romantic">💕 浪漫</button>
+                <button class="ai-mood-btn" data-mood="suspense">🔮 悬疑</button>
+                <button class="ai-mood-btn" data-mood="daily">☀️ 日常</button>
+                <button class="ai-mood-btn" data-mood="dramatic">🎭 戏剧</button>
+              </div>
+            </div>
+
+            <!-- 剧情长度 -->
+            <div class="ai-field">
+              <label class="ai-label">剧情长度</label>
+              <div class="ai-duration-grid">
+                <button class="ai-duration-btn" data-duration="short">短篇<br><small>6-8 节点 · 2-3分钟</small></button>
+                <button class="ai-duration-btn active" data-duration="medium">中篇<br><small>8-12 节点 · 3-5分钟</small></button>
+                <button class="ai-duration-btn" data-duration="long">长篇<br><small>12-16 节点 · 5-8分钟</small></button>
+              </div>
+            </div>
+
+            <!-- 自定义剧情方向 -->
+            <div class="ai-field">
+              <label class="ai-label">剧情方向 <small>(可选，AI 会在此基础上扩展)</small></label>
+              <textarea id="aiCustomPlot" class="editor-input ai-textarea" rows="3"
+                placeholder="例如：在赛博朋克酒吧初次相遇，从搭讪到共舞，最后交换联系方式..."></textarea>
+            </div>
+
+            <!-- 生成数量 -->
+            <div class="ai-field">
+              <label class="ai-label">生成数量 <small>(同时生成多个版本对比选择)</small></label>
+              <div class="ai-count-grid">
+                <button class="ai-count-btn active" data-count="1">1 个</button>
+                <button class="ai-count-btn" data-count="2">2 个</button>
+                <button class="ai-count-btn" data-count="3">3 个</button>
+                <button class="ai-count-btn" data-count="5">5 个</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 剧本预览区（生成后显示） -->
+          <div id="aiPreviewSection" class="ai-preview-section hidden">
+            <div class="ai-preview-header">
+              <span class="ai-label">📖 剧本预览</span>
+              <div class="ai-preview-tabs" id="aiPreviewTabs"></div>
+            </div>
+            <div id="aiPreviewContent" class="ai-preview-content"></div>
+            <div class="ai-preview-actions">
+              <button id="aiRegenBtn" class="editor-btn dim-btn">🔄 重新生成</button>
+              <button id="aiApplyBtn" class="editor-btn ai-btn">✅ 采用此版本</button>
+            </div>
+          </div>
+
+          <div class="modal-footer">
+            <div id="aiGenerateStatus" class="ai-generate-status hidden"></div>
+            <button id="cancelAiGenerate" class="editor-btn dim-btn">取消</button>
+            <button id="confirmAiGenerate" class="editor-btn ai-btn">
+              <span id="aiGenBtnText">🤖 开始生成</span>
+              <span id="aiGenBtnLoading" class="hidden">⏳ 生成中...</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
       <!-- 状态提示 -->
       <div id="editorStatus" class="editor-status hidden"></div>
 
+      <!-- 角色一致性检查面板 -->
     </aside>
 
     <!-- ========== 右侧游戏预览区 ========== -->
@@ -151,12 +334,20 @@
       <!-- 欢迎/空闲状态 -->
       <div id="welcomeScreen" class="welcome-screen">
         <div class="welcome-logo">CYBER<span>DATE</span></div>
-        <div class="welcome-tip">在左侧编辑剧情，点击 ▶ 开始游戏</div>
-        <div class="welcome-tip dim">需通过 server.py 启动本地服务器</div>
+        <button id="welcomeStartBtn" class="toolbar-btn start-btn welcome-start-btn">▶ 开始游戏</button>
+        <div class="welcome-tip dim">在左侧编辑剧情 · 需通过 server.py 启动</div>
       </div>
 
       <!-- 游戏容器（运行时显示） -->
       <div id="gameContainer" class="game-container hidden">
+
+        <!-- 自动/手动播放开关（浮在画面左上角） -->
+        <div class="autoplay-overlay" id="autoplayToggleWrap">
+          <button id="autoplayToggle" class="autoplay-toggle manual" title="切换自动/手动播放">
+            <span class="autoplay-toggle-thumb"></span>
+          </button>
+          <span id="autoplayLabel" class="autoplay-label">手动</span>
+        </div>
 
         <!-- 全屏视频播放器 -->
         <video id="gameVideo" class="game-video" playsinline></video>
@@ -170,14 +361,19 @@
         <!-- 扫描线特效遮罩 -->
         <div class="scanlines"></div>
 
-        <!-- 字幕区域 -->
-        <div id="subtitleArea" class="subtitle-area hidden">
-          <div class="subtitle-border-top"></div>
-          <p id="subtitleText" class="subtitle-text"></p>
-        </div>
+        <!-- 重播按钮（浮在游戏画面左下角） -->
+        <button id="replayBtn" class="replay-btn hidden" title="重播当前片段 (R)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 4v6h6"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg></button>
 
-        <!-- 选项按钮区域 -->
-        <div id="choicesArea" class="choices-area hidden"></div>
+        <!-- 底部交互区（选项按钮 + 字幕，正常文档流垂直排列） -->
+        <div class="bottom-ui">
+          <!-- 选项按钮区域（在字幕上方） -->
+          <div id="choicesArea" class="choices-area hidden"></div>
+          <!-- 字幕区域 -->
+          <div id="subtitleArea" class="subtitle-area hidden">
+            <div class="subtitle-border-top"></div>
+            <p id="subtitleText" class="subtitle-text"></p>
+          </div>
+        </div>
 
         <!-- 结算画面 -->
         <div id="endingScreen" class="ending-screen hidden">
@@ -192,6 +388,76 @@
       </div>
 
     </main>
+
+    <!-- ========== 右侧一致性检查面板（可折叠） ========== -->
+    <aside id="consistencyAside" class="consistency-aside">
+      <!-- 左边缘拖拽调宽手柄 -->
+      <div id="consistencyResizeHandle" class="consistency-resize-handle"></div>
+      <!-- 折叠把手 -->
+      <button id="consistencyToggleBtn" class="consistency-toggle-btn" title="折叠/展开一致性检查">
+        <span class="consistency-toggle-icon">›</span>
+      </button>
+
+      <div class="consistency-aside-inner">
+        <div class="consistency-aside-header">
+          <h3 class="consistency-title">🔍 角色一致性检查</h3>
+        </div>
+
+        <!-- 配置区 -->
+        <div id="consistencyConfig" class="consistency-config">
+          <div class="cc-row">
+            <label class="cc-label">检查模型</label>
+            <select id="consistencyProvider" class="editor-select consistency-select">
+              <option value="claude">Claude</option>
+              <option value="gemini">Gemini</option>
+              <option value="openai">OpenAI</option>
+            </select>
+          </div>
+          <div class="cc-row">
+            <label class="cc-label">检查模式</label>
+            <select id="consistencyMode" class="editor-select consistency-select">
+              <option value="text">📝 文本检查（剧本+提示词）</option>
+              <option value="visual">🎬 视觉检查（视频帧+角色图）</option>
+            </select>
+          </div>
+          <div id="frameOptions" class="cc-frame-options hidden">
+            <div class="cc-row">
+              <label class="cc-label">截帧方式</label>
+              <select id="frameSampling" class="editor-select consistency-select">
+                <option value="even">均匀截取</option>
+                <option value="random">随机截取</option>
+              </select>
+            </div>
+            <div class="cc-row">
+              <label class="cc-label">每段帧数</label>
+              <div class="cc-frame-count">
+                <button class="cc-frame-preset active" data-count="3">3帧</button>
+                <button class="cc-frame-preset" data-count="5">5帧</button>
+                <button class="cc-frame-preset" data-count="10">10帧</button>
+                <input type="number" id="customFrameCount" class="cc-frame-input" min="1" max="30" placeholder="自定义" />
+              </div>
+            </div>
+          </div>
+          <button id="startConsistencyCheck" class="editor-btn teal-btn cc-start-btn">▶ 开始检查</button>
+        </div>
+
+        <!-- 结果区 -->
+        <div id="consistencyResults" class="consistency-results hidden">
+          <div id="consistencyScoreBar" class="consistency-score-bar">
+            <div class="score-fill" id="scoreFill"></div>
+          </div>
+          <div id="consistencyScore" class="consistency-score"></div>
+          <div id="consistencySummary" class="consistency-summary"></div>
+          <div id="consistencyStats" class="consistency-stats"></div>
+        </div>
+
+        <!-- 问题列表 -->
+        <div id="consistencyIssues" class="consistency-issues"></div>
+
+        <!-- 通过项 -->
+        <div id="consistencyPassed" class="consistency-passed"></div>
+      </div>
+    </aside>
   </div>
 
   <!-- 添加节点对话框 -->

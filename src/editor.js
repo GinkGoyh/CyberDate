@@ -11,6 +11,19 @@ let editorStory = null;       // 当前编辑中的剧情数据（深拷贝，�
 let selectedNodeId = null;    // 当前正在编辑的节点 ID
 let isPanelCollapsed = false; // 面板是否已折叠
 
+
+// 从 localStorage 获取当前选中角色的 ID
+function getSelectedCharacterId() {
+  const raw = localStorage.getItem('cyberdate_selected_character');
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed.id || parsed;
+  } catch (e) {
+    return raw; // 如果不是 JSON，当作纯 ID 字符串
+  }
+}
+
 // ----------------------------------------------------------
 // DOM 元素引用
 // ----------------------------------------------------------
@@ -22,20 +35,34 @@ const nodeEditorTitle  = document.getElementById('nodeEditorTitle');
 const closeNodeEditor  = document.getElementById('closeNodeEditor');
 
 // 节点编辑字段
-const videoStatus      = document.getElementById('videoStatus');
+const videoPathInput   = document.getElementById('videoPathInput');
 const uploadVideoBtn   = document.getElementById('uploadVideoBtn');
+const removeVideoBtn   = document.getElementById('removeVideoBtn');
 const videoFileInput   = document.getElementById('videoFileInput');
 const previewVideo     = document.getElementById('previewVideo');
+const videoPlaceholderTip = document.getElementById('videoPlaceholderTip');
 const subtitleInput    = document.getElementById('subtitleInput');
 const autoNextField    = document.getElementById('autoNextField');
 const autoNextSelect   = document.getElementById('autoNextSelect');
 const choicesField     = document.getElementById('choicesField');
-const choicesList      = document.getElementById('choicesList');
-const addChoiceBtn     = document.getElementById('addChoiceBtn');
 const endingField      = document.getElementById('endingField');
 const endingTitleInput = document.getElementById('endingTitleInput');
 const endingScoreInput = document.getElementById('endingScoreInput');
 const deleteNodeBtn    = document.getElementById('deleteNodeBtn');
+
+// 分支模式相关
+const branchModeToggle = document.getElementById('branchModeToggle');
+const branchModeLabel  = document.getElementById('branchModeLabel');
+const fakeBranchPanel  = document.getElementById('fakeBranchPanel');
+const realBranchPanel  = document.getElementById('realBranchPanel');
+const fakeChoiceA      = document.getElementById('fakeChoiceA');
+const fakeChoiceB      = document.getElementById('fakeChoiceB');
+const fakeNextSelect   = document.getElementById('fakeNextSelect');
+const realChoiceAText  = document.getElementById('realChoiceAText');
+const realChoiceANext  = document.getElementById('realChoiceANext');
+const realChoiceBText  = document.getElementById('realChoiceBText');
+const realChoiceBNext  = document.getElementById('realChoiceBNext');
+let currentBranchMode  = 'fake'; // 当前分支模式
 
 // 底部操作
 const addNodeBtn       = document.getElementById('addNodeBtn');
@@ -65,14 +92,30 @@ document.addEventListener('DOMContentLoaded', () => {
 // ----------------------------------------------------------
 // loadEditorStory — 从 /api/story 加载剧情，渲染流程树
 // ----------------------------------------------------------
+const STORAGE_KEY = 'cyberdate_story';
+
 function loadEditorStory() {
+  // 优先从 localStorage 读取
+  const cached = localStorage.getItem(STORAGE_KEY);
+  if (cached) {
+    try {
+      editorStory = JSON.parse(cached);
+      renderFlowTree();
+      showStatus('已从本地缓存加载配置', 'info');
+      return;
+    } catch (e) {
+      localStorage.removeItem(STORAGE_KEY);
+    }
+  }
+
+  // 否则从服务器加载
   fetch('/api/story')
     .then((res) => {
       if (!res.ok) throw new Error('加载失败');
       return res.json();
     })
     .then((data) => {
-      editorStory = JSON.parse(JSON.stringify(data)); // 深拷贝
+      editorStory = JSON.parse(JSON.stringify(data));
       renderFlowTree();
     })
     .catch(() => {
@@ -81,37 +124,42 @@ function loadEditorStory() {
 }
 
 // ----------------------------------------------------------
-// renderFlowTree — 根据 editorStory 渲染左侧流程树
+// renderFlowTree — 根据 editorStory 渲染左侧流程树（递归树形布局）
 // ----------------------------------------------------------
 function renderFlowTree() {
   flowTree.innerHTML = '';
   if (!editorStory || !editorStory.nodes) return;
 
-  // 按 startNode 开始，BFS 遍历节点顺序
-  const nodeOrder = getNodeOrder(editorStory);
+  const visited = new Set();
+  const container = document.createElement('div');
+  container.className = 'flow-tree-root';
 
-  nodeOrder.forEach((nodeId) => {
+  function renderSubtree(nodeId) {
+    if (!nodeId || visited.has(nodeId) || !editorStory.nodes[nodeId]) return null;
+    visited.add(nodeId);
+
     const node = editorStory.nodes[nodeId];
-    if (!node) return;
 
+    // 创建节点卡片
     const item = document.createElement('div');
     item.className = 'flow-node-item';
     item.dataset.nodeId = nodeId;
     if (nodeId === selectedNodeId) item.classList.add('selected');
 
-    // 视频状态
     const hasVideo = node.video && node.video !== '';
     const videoIcon = hasVideo ? '🎬' : '📹';
     const videoClass = hasVideo ? 'has-video' : 'no-video';
+    const subtitlePreview = (node.subtitle || '').slice(0, 40) + ((node.subtitle || '').length > 40 ? '…' : '');
 
-    // 字幕预览（截断显示）
-    const subtitlePreview = (node.subtitle || '').slice(0, 18) + ((node.subtitle || '').length > 18 ? '…' : '');
-
-    // 节点类型标签
     let typeTag = '';
     if (node.isEnding) typeTag = '<span class="node-tag ending-tag">结局</span>';
     else if (node.autoNext) typeTag = '<span class="node-tag auto-tag">自动</span>';
-    else if (node.choices) typeTag = '<span class="node-tag choice-tag">分支</span>';
+    else if (node.choices) {
+      const bMode = node.branchMode || 'fake';
+      const bLabel = bMode === 'real' ? '真分支' : '假分支';
+      const bClass = bMode === 'real' ? 'real-branch-tag' : 'choice-tag';
+      typeTag = `<span class="node-tag ${bClass}">${bLabel}</span>`;
+    }
 
     item.innerHTML = `
       <div class="flow-node-box ${videoClass}">
@@ -122,68 +170,125 @@ function renderFlowTree() {
         </div>
         <div class="flow-node-subtitle">${subtitlePreview || '（无字幕）'}</div>
       </div>
-      ${renderNodeConnector(node, editorStory)}
     `;
+    item.querySelector('.flow-node-box').addEventListener('click', () => openNodeEditor(nodeId));
 
-    item.querySelector('.flow-node-box').addEventListener('click', () => {
-      openNodeEditor(nodeId);
-    });
+    // 结局节点 — 无后续
+    if (node.isEnding) return item;
 
-    flowTree.appendChild(item);
+    // autoNext — 线性连接
+    if (node.autoNext) {
+      const connector = document.createElement('div');
+      connector.className = 'flow-connector';
+      connector.innerHTML = '<div class="connector-line"></div><div class="connector-arrow">▼</div>';
+      item.appendChild(connector);
+
+      const child = renderSubtree(node.autoNext);
+      if (child) item.appendChild(child);
+      return item;
+    }
+
+    // 分支节点
+    if (node.choices && node.choices.length > 0) {
+      const isRealBranch = (node.branchMode === 'real');
+
+      if (isRealBranch) {
+        // 真分支 — 分叉树形布局
+        const branchConnector = document.createElement('div');
+        branchConnector.className = 'flow-branch-fork';
+        branchConnector.innerHTML = `
+          <div class="fork-stem"></div>
+          <div class="fork-horizontal"></div>
+        `;
+        item.appendChild(branchConnector);
+
+        const branchRow = document.createElement('div');
+        branchRow.className = 'flow-branch-row';
+
+        node.choices.forEach((c, i) => {
+          const col = document.createElement('div');
+          col.className = 'flow-branch-col';
+
+          const label = document.createElement('div');
+          label.className = 'branch-choice-label';
+          label.textContent = c.text || `选项${i + 1}`;
+
+          const dropLine = document.createElement('div');
+          dropLine.className = 'flow-connector';
+          dropLine.innerHTML = '<div class="connector-line"></div><div class="connector-arrow">▼</div>';
+
+          col.appendChild(label);
+          col.appendChild(dropLine);
+
+          const child = renderSubtree(c.next);
+          if (child) col.appendChild(child);
+
+          branchRow.appendChild(col);
+        });
+
+        item.appendChild(branchRow);
+      } else {
+        // 假分支 — 显示选项标签然后线性继续
+        const branchLabels = document.createElement('div');
+        branchLabels.className = 'flow-connector branches';
+        branchLabels.innerHTML = node.choices.map(c =>
+          `<div class="branch-item"><div class="branch-line"></div><div class="branch-label">「${c.text}」</div></div>`
+        ).join('');
+        item.appendChild(branchLabels);
+
+        // 假分支所有选项指向同一个 next — 取第一个有效的
+        const nextId = node.choices.find(c => c.next)?.next;
+        if (nextId) {
+          const connector = document.createElement('div');
+          connector.className = 'flow-connector';
+          connector.innerHTML = '<div class="connector-line"></div><div class="connector-arrow">▼</div>';
+          item.appendChild(connector);
+          const child = renderSubtree(nextId);
+          if (child) item.appendChild(child);
+        }
+      }
+      return item;
+    }
+
+    return item;
+  }
+
+  const tree = renderSubtree(editorStory.startNode);
+  if (tree) container.appendChild(tree);
+
+  // 孤立节点
+  Object.keys(editorStory.nodes).forEach(id => {
+    if (!visited.has(id)) {
+      const orphan = renderSubtree(id);
+      if (orphan) {
+        const sep = document.createElement('div');
+        sep.className = 'flow-orphan-sep';
+        sep.textContent = '— 未连接节点 —';
+        container.appendChild(sep);
+        container.appendChild(orphan);
+      }
+    }
   });
+
+  flowTree.appendChild(container);
 }
 
-// ----------------------------------------------------------
-// getNodeOrder — 从 startNode 开始 BFS 遍历，返回有序节点 ID 数组
-// ----------------------------------------------------------
+// getNodeOrder — 保留用于其他地方可能的引用
 function getNodeOrder(story) {
   const visited = new Set();
   const order = [];
   const queue = [story.startNode];
-
   while (queue.length > 0) {
     const id = queue.shift();
     if (!id || visited.has(id) || !story.nodes[id]) continue;
     visited.add(id);
     order.push(id);
-
     const node = story.nodes[id];
     if (node.autoNext) queue.push(node.autoNext);
-    if (node.choices) node.choices.forEach((c) => queue.push(c.next));
+    if (node.choices) node.choices.forEach(c => queue.push(c.next));
   }
-
-  // 将未被遍历到的节点（孤立节点）也加入末尾
-  Object.keys(story.nodes).forEach((id) => {
-    if (!visited.has(id)) order.push(id);
-  });
-
+  Object.keys(story.nodes).forEach(id => { if (!visited.has(id)) order.push(id); });
   return order;
-}
-
-// ----------------------------------------------------------
-// renderNodeConnector — 渲染节点之间的连线/分支文字
-// ----------------------------------------------------------
-function renderNodeConnector(node, story) {
-  if (node.isEnding) return '';
-
-  if (node.autoNext) {
-    return `<div class="flow-connector">
-      <div class="connector-line"></div>
-      <div class="connector-arrow">▼</div>
-    </div>`;
-  }
-
-  if (node.choices && node.choices.length > 0) {
-    const branches = node.choices.map((c) =>
-      `<div class="branch-item">
-        <div class="branch-line"></div>
-        <div class="branch-label">${c.text}</div>
-       </div>`
-    ).join('');
-    return `<div class="flow-connector branches">${branches}</div>`;
-  }
-
-  return '';
 }
 
 // ----------------------------------------------------------
@@ -203,17 +308,7 @@ function openNodeEditor(nodeId) {
 
   // 视频状态
   const hasVideo = node.video && node.video !== '';
-  videoStatus.textContent = hasVideo ? node.video : '未上传';
-  videoStatus.className = 'video-status-text ' + (hasVideo ? 'has-video' : 'no-video');
-
-  // 小窗视频预览
-  if (hasVideo) {
-    previewVideo.src = node.video;
-    previewVideo.classList.remove('hidden');
-  } else {
-    previewVideo.src = '';
-    previewVideo.classList.add('hidden');
-  }
+  updateVideoUI(hasVideo, node.video);
 
   // 节点类型
   let currentType = 'autoNext';
@@ -241,7 +336,7 @@ function updateNodeTypeFields(type, node) {
   }
 
   if (type === 'choices') {
-    renderChoicesEditor(node ? (node.choices || []) : []);
+    renderBranchEditor(node);
   }
 
   if (type === 'ending') {
@@ -265,50 +360,70 @@ function populateNodeSelect(selectEl, selectedValue) {
 }
 
 // ----------------------------------------------------------
-// renderChoicesEditor — 渲染选项编辑列表
+// renderBranchEditor — 根据节点数据渲染分支编辑面板
 // ----------------------------------------------------------
-function renderChoicesEditor(choices) {
-  choicesList.innerHTML = '';
-  choices.forEach((choice, index) => {
-    const row = createChoiceRow(choice.text, choice.next, index);
-    choicesList.appendChild(row);
-  });
+function renderBranchEditor(node) {
+  const choices = node ? (node.choices || []) : [];
+  const mode = node ? (node.branchMode || 'fake') : 'fake';
+
+  // 判断模式：如果没有 branchMode 字段，通过 choices 推断
+  // 所有 next 相同 → fake，否则 → real
+  let detectedMode = mode;
+  if (!node || !node.branchMode) {
+    if (choices.length >= 2 && choices[0].next !== choices[1].next) {
+      detectedMode = 'real';
+    } else {
+      detectedMode = 'fake';
+    }
+  }
+
+  setBranchMode(detectedMode);
+
+  // 填充假分支面板
+  fakeChoiceA.value = choices[0] ? choices[0].text : '';
+  fakeChoiceB.value = choices[1] ? choices[1].text : '';
+  populateNodeSelect(fakeNextSelect, choices[0] ? choices[0].next : '');
+
+  // 填充真分支面板
+  realChoiceAText.value = choices[0] ? choices[0].text : '';
+  populateNodeSelect(realChoiceANext, choices[0] ? choices[0].next : '');
+  realChoiceBText.value = choices[1] ? choices[1].text : '';
+  populateNodeSelect(realChoiceBNext, choices[1] ? choices[1].next : '');
 }
 
 // ----------------------------------------------------------
-// createChoiceRow — 创建单个选项的编辑行
+// updateVideoUI — 更新视频状态文字、预览、移除按钮
 // ----------------------------------------------------------
-function createChoiceRow(text, next, index) {
-  const row = document.createElement('div');
-  row.className = 'choice-editor-row';
-  row.dataset.index = index;
+function updateVideoUI(hasVideo, videoPath) {
+  videoPathInput.value = hasVideo ? videoPath : '';
+  removeVideoBtn.classList.toggle('hidden', !hasVideo);
+  if (hasVideo) {
+    previewVideo.src = videoPath + '?t=' + Date.now();
+    previewVideo.classList.remove('hidden');
+    videoPlaceholderTip.classList.add('hidden');
+  } else {
+    previewVideo.pause();
+    previewVideo.src = '';
+    previewVideo.classList.add('hidden');
+    videoPlaceholderTip.classList.remove('hidden');
+  }
+}
 
-  const textInput = document.createElement('input');
-  textInput.type = 'text';
-  textInput.className = 'editor-input choice-text-input';
-  textInput.placeholder = '选项文字';
-  textInput.value = text || '';
+// ----------------------------------------------------------
+// setBranchMode — 切换分支模式 UI 状态
+// ----------------------------------------------------------
+function setBranchMode(mode) {
+  currentBranchMode = mode;
 
-  const nextSelect = document.createElement('select');
-  nextSelect.className = 'editor-select choice-next-select';
-  Object.keys(editorStory.nodes).forEach((id) => {
-    const opt = document.createElement('option');
-    opt.value = id;
-    opt.textContent = id;
-    if (id === next) opt.selected = true;
-    nextSelect.appendChild(opt);
-  });
+  branchModeToggle.dataset.mode = mode;
+  branchModeToggle.classList.toggle('fake', mode === 'fake');
+  branchModeToggle.classList.toggle('real', mode === 'real');
 
-  const removeBtn = document.createElement('button');
-  removeBtn.className = 'icon-btn danger-icon-btn';
-  removeBtn.textContent = '✕';
-  removeBtn.title = '删除此选项';
-  removeBtn.addEventListener('click', () => row.remove());
+  branchModeLabel.textContent = mode === 'fake' ? '假分支' : '真分支';
+  branchModeLabel.className = 'branch-mode-label ' + (mode === 'fake' ? 'fake-label' : 'real-label');
 
-  row.appendChild(textInput);
-  row.appendChild(nextSelect);
-  row.appendChild(removeBtn);
-  return row;
+  fakeBranchPanel.classList.toggle('hidden', mode !== 'fake');
+  realBranchPanel.classList.toggle('hidden', mode !== 'real');
 }
 
 // ----------------------------------------------------------
@@ -323,6 +438,7 @@ function collectNodeEditorData() {
   // 清除旧字段
   delete node.autoNext;
   delete node.choices;
+  delete node.branchMode;
   delete node.isEnding;
   delete node.endingTitle;
   delete node.endingScore;
@@ -330,11 +446,21 @@ function collectNodeEditorData() {
   if (type === 'autoNext') {
     node.autoNext = autoNextSelect.value;
   } else if (type === 'choices') {
-    const rows = choicesList.querySelectorAll('.choice-editor-row');
-    node.choices = Array.from(rows).map((row) => ({
-      text: row.querySelector('.choice-text-input').value.trim(),
-      next: row.querySelector('.choice-next-select').value
-    })).filter((c) => c.text !== '');
+    node.branchMode = currentBranchMode;
+    if (currentBranchMode === 'fake') {
+      const textA = fakeChoiceA.value.trim() || '选项A';
+      const textB = fakeChoiceB.value.trim() || '选项B';
+      const next = fakeNextSelect.value;
+      node.choices = [
+        { text: textA, next: next },
+        { text: textB, next: next }
+      ];
+    } else {
+      node.choices = [
+        { text: realChoiceAText.value.trim() || '选项A', next: realChoiceANext.value },
+        { text: realChoiceBText.value.trim() || '选项B', next: realChoiceBNext.value }
+      ];
+    }
   } else if (type === 'ending') {
     node.isEnding = true;
     node.endingTitle = endingTitleInput.value.trim() || 'ENDING';
@@ -353,8 +479,78 @@ function bindEditorEvents() {
     isPanelCollapsed = !isPanelCollapsed;
     editorPanel.classList.toggle('collapsed', isPanelCollapsed);
     togglePanelBtn.textContent = isPanelCollapsed ? '›' : '‹';
-    // 按钮跟随面板宽度移动
     togglePanelBtn.style.left = isPanelCollapsed ? '0px' : 'var(--panel-width)';
+  });
+
+  // ─── 拖拽调宽 ───
+  (function initPanelResize() {
+    const handle = document.getElementById('panelResizeHandle');
+    if (!handle) return;
+
+    const MIN_WIDTH = 240;
+    const MAX_WIDTH = 700;
+    let isDragging = false;
+    let overlay = null;
+
+    handle.addEventListener('mousedown', (e) => {
+      if (isPanelCollapsed) return;
+      e.preventDefault();
+      isDragging = true;
+      handle.classList.add('active');
+
+      // 创建全屏覆盖层防止 iframe/video 吞掉 mousemove
+      overlay = document.createElement('div');
+      overlay.className = 'resize-overlay';
+      document.body.appendChild(overlay);
+
+      // 关闭面板 transition 避免拖拽延迟
+      editorPanel.style.transition = 'none';
+      togglePanelBtn.style.transition = 'none';
+
+      const onMouseMove = (e) => {
+        if (!isDragging) return;
+        let w = Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, e.clientX));
+        document.documentElement.style.setProperty('--panel-width', w + 'px');
+        togglePanelBtn.style.left = w + 'px';
+      };
+
+      const onMouseUp = () => {
+        isDragging = false;
+        handle.classList.remove('active');
+        if (overlay) { overlay.remove(); overlay = null; }
+        document.removeEventListener('mousemove', onMouseMove);
+        document.removeEventListener('mouseup', onMouseUp);
+        // 恢复 transition
+        editorPanel.style.transition = '';
+        togglePanelBtn.style.transition = '';
+      };
+
+      document.addEventListener('mousemove', onMouseMove);
+      document.addEventListener('mouseup', onMouseUp);
+    });
+  })();
+
+  // 截图工具按钮：附带当前视频路径
+  // 优先级：1) 编辑器选中节点的视频 2) 游戏正在播放的视频
+  document.getElementById('framesnapLink').addEventListener('click', () => {
+    let url = 'tools/framesnap/index.html';
+    let videoPath = '';
+
+    // 优先用编辑器选中节点的视频
+    if (selectedNodeId && editorStory && editorStory.nodes[selectedNodeId]) {
+      videoPath = editorStory.nodes[selectedNodeId].video || '';
+    }
+
+    // 没有的话，检查游戏是否正在播放（currentNode 定义在 app.js 中）
+    if (!videoPath && typeof currentNode !== 'undefined' && currentNode && currentNode.video) {
+      videoPath = currentNode.video;
+    }
+
+    if (videoPath) {
+      url += '?video=' + encodeURIComponent(videoPath) + '&seek=end';
+    }
+
+    window.open(url, '_blank');
   });
 
   // 关闭节点编辑区
@@ -376,6 +572,36 @@ function bindEditorEvents() {
   // 上传视频按钮 → 触发文件选择
   uploadVideoBtn.addEventListener('click', () => videoFileInput.click());
 
+  // 视频路径输入框：实时更新节点数据和预览
+  videoPathInput.addEventListener('change', () => {
+    if (!selectedNodeId) return;
+    const node = editorStory.nodes[selectedNodeId];
+    const newPath = videoPathInput.value.trim();
+    node.video = newPath;
+    if (newPath) {
+      removeVideoBtn.classList.remove('hidden');
+      previewVideo.src = newPath + '?t=' + Date.now();
+      previewVideo.classList.remove('hidden');
+      videoPlaceholderTip.classList.add('hidden');
+    } else {
+      removeVideoBtn.classList.add('hidden');
+      previewVideo.pause();
+      previewVideo.src = '';
+      previewVideo.classList.add('hidden');
+      videoPlaceholderTip.classList.remove('hidden');
+    }
+    renderFlowTree();
+  });
+
+  // 移除视频按钮
+  removeVideoBtn.addEventListener('click', () => {
+    if (!selectedNodeId) return;
+    const node = editorStory.nodes[selectedNodeId];
+    node.video = '';
+    updateVideoUI(false, '');
+    renderFlowTree();
+  });
+
   // 文件选择后上传
   videoFileInput.addEventListener('change', () => {
     const file = videoFileInput.files[0];
@@ -383,7 +609,9 @@ function bindEditorEvents() {
 
     const node = editorStory.nodes[selectedNodeId];
     // 文件名：使用节点 ID 作为文件名（保持和 story.json 中的路径一致）
-    const saveName = `${selectedNodeId}.mp4`;
+    // 保留原始文件扩展名（支持 .mp4 和 .mov）
+    const ext = file.name.split('.').pop().toLowerCase() || 'mp4';
+    const saveName = `${selectedNodeId}.${ext}`;
 
     const formData = new FormData();
     formData.append('video', file, saveName);
@@ -397,10 +625,7 @@ function bindEditorEvents() {
       .then((data) => {
         if (data.success) {
           node.video = data.path;
-          videoStatus.textContent = data.path;
-          videoStatus.className = 'video-status-text has-video';
-          previewVideo.src = data.path + '?t=' + Date.now(); // 防缓存
-          previewVideo.classList.remove('hidden');
+          updateVideoUI(true, data.path + '?t=' + Date.now());
           renderFlowTree();
           showStatus(`视频已上传：${data.filename}`, 'success');
         } else {
@@ -414,11 +639,21 @@ function bindEditorEvents() {
       });
   });
 
-  // 添加选项按钮
-  addChoiceBtn.addEventListener('click', () => {
-    const firstNodeId = Object.keys(editorStory.nodes)[0] || '';
-    const row = createChoiceRow('', firstNodeId, choicesList.children.length);
-    choicesList.appendChild(row);
+  // 分支模式切换按钮
+  branchModeToggle.addEventListener('click', () => {
+    const newMode = currentBranchMode === 'fake' ? 'real' : 'fake';
+    // 切换时同步数据到另一个面板
+    if (newMode === 'real') {
+      realChoiceAText.value = fakeChoiceA.value;
+      realChoiceBText.value = fakeChoiceB.value;
+      populateNodeSelect(realChoiceANext, fakeNextSelect.value);
+      populateNodeSelect(realChoiceBNext, fakeNextSelect.value);
+    } else {
+      fakeChoiceA.value = realChoiceAText.value;
+      fakeChoiceB.value = realChoiceBText.value;
+      populateNodeSelect(fakeNextSelect, realChoiceANext.value);
+    }
+    setBranchMode(newMode);
   });
 
   // 删除节点
@@ -463,7 +698,10 @@ function bindEditorEvents() {
     const firstId = Object.keys(editorStory.nodes)[0] || '';
 
     if (type === 'autoNext') newNode.autoNext = firstId;
-    else if (type === 'choices') newNode.choices = [{ text: '选项A', next: firstId }];
+    else if (type === 'choices') {
+      newNode.branchMode = 'fake';
+      newNode.choices = [{ text: '选项A', next: firstId }, { text: '选项B', next: firstId }];
+    }
     else if (type === 'ending') { newNode.isEnding = true; newNode.endingTitle = 'ENDING'; }
 
     editorStory.nodes[id] = newNode;
@@ -481,9 +719,12 @@ function bindEditorEvents() {
     if (e.target === addNodeDialog) addNodeDialog.classList.add('hidden');
   });
 
-  // 保存配置：先收集当前编辑节点数据，再发送到服务器
+  // 保存配置：收集数据 → localStorage + 服务器
   saveStoryBtn.addEventListener('click', () => {
     if (selectedNodeId) collectNodeEditorData();
+
+    // 写入 localStorage
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(editorStory));
 
     saveStoryBtn.disabled = true;
     showStatus('正在保存...', 'info');
@@ -496,29 +737,55 @@ function bindEditorEvents() {
       .then((res) => res.json())
       .then((data) => {
         if (data.success) {
-          showStatus('配置已保存到 story.json ✓', 'success');
+          showStatus('已保存到本地 + story.json ✓', 'success');
           renderFlowTree();
         } else {
-          showStatus('保存失败：' + data.error, 'error');
+          showStatus('本地已保存，服务器写入失败：' + data.error, 'error');
         }
       })
-      .catch(() => showStatus('保存失败，请检查服务器', 'error'))
+      .catch(() => showStatus('本地已保存，服务器不可用', 'error'))
       .finally(() => { saveStoryBtn.disabled = false; });
   });
 
-  // 开始游戏
-  startGameBtn.addEventListener('click', () => {
-    // 如果有未保存的当前节点编辑，先收集
-    if (selectedNodeId) collectNodeEditorData();
+  // 重置配置：清除 localStorage，从服务器重新加载
+  document.getElementById('resetStoryBtn').addEventListener('click', () => {
+    localStorage.removeItem(STORAGE_KEY);
+    selectedNodeId = null;
+    nodeEditor.classList.add('hidden');
+    fetch('/api/story')
+      .then((res) => res.json())
+      .then((data) => {
+        editorStory = JSON.parse(JSON.stringify(data));
+        renderFlowTree();
+        showStatus('已恢复原始配置', 'success');
+      })
+      .catch(() => showStatus('重置失败，无法连接服务器', 'error'));
+  });
 
+  // 自动/手动播放开关
+  const autoplayToggle = document.getElementById('autoplayToggle');
+  const autoplayLabel = document.getElementById('autoplayLabel');
+
+  autoplayToggle.addEventListener('click', () => {
+    autoPlayMode = !autoPlayMode;
+    autoplayToggle.classList.toggle('manual', !autoPlayMode);
+    autoplayToggle.classList.toggle('auto', autoPlayMode);
+    autoplayLabel.textContent = autoPlayMode ? '自动' : '手动';
+    autoplayLabel.className = 'autoplay-label ' + (autoPlayMode ? 'auto-label' : '');
+  });
+
+  // 开始游戏（提取为函数，工具栏按钮和欢迎画面按钮共用）
+  const handleStartGame = () => {
+    if (selectedNodeId) collectNodeEditorData();
     welcomeScreen.classList.add('hidden');
     gameContainer.classList.remove('hidden');
     startGameBtn.classList.add('hidden');
     stopGameBtn.classList.remove('hidden');
-
-    // 用编辑器中最新的 editorStory 启动游戏
     startGame(editorStory);
-  });
+  };
+
+  startGameBtn.addEventListener('click', handleStartGame);
+  document.getElementById('welcomeStartBtn').addEventListener('click', handleStartGame);
 
   // 停止游戏
   stopGameBtn.addEventListener('click', () => {
@@ -636,3 +903,1011 @@ applyCustomRatio.addEventListener('click', () => {
 // 初始化：默认 contain（适应）
 // ----------------------------------------------------------
 applyAspectRatio('contain');
+
+// ----------------------------------------------------------
+// 已选角色显示 — 从 URL 参数 / localStorage 读取
+// ----------------------------------------------------------
+(function initSelectedCharacter() {
+  const bar       = document.getElementById('selectedCharBar');
+  const thumb     = document.getElementById('selectedCharThumb');
+  const nameEl    = document.getElementById('selectedCharName');
+  const clearBtn  = document.getElementById('clearCharBtn');
+  if (!bar) return;
+
+  // 优先从 URL 参数读取，然后 fallback localStorage
+  const params = new URLSearchParams(window.location.search);
+  const charIdFromUrl = params.get('character');
+
+  let charInfo = null;
+  const storedRaw = localStorage.getItem('cyberdate_selected_character');
+  if (storedRaw) {
+    try { charInfo = JSON.parse(storedRaw); } catch(e) {}
+  }
+
+  // 如果 URL 有 character 参数但 localStorage 没有或不匹配，尝试从 API 加载
+  if (charIdFromUrl && (!charInfo || charInfo.id !== charIdFromUrl)) {
+    fetch('/api/characters')
+      .then(r => r.json())
+      .then(data => {
+        const chars = data.characters || [];
+        const match = chars.find(c => c.id === charIdFromUrl);
+        if (match) {
+          charInfo = {
+            id: match.id,
+            name: match.name || match.id,
+            scene_style: match.scene_style || '',
+            reference_images: match.reference_images || [],
+            timestamp: Date.now()
+          };
+          localStorage.setItem('cyberdate_selected_character', JSON.stringify(charInfo));
+          renderCharBar(charInfo);
+        }
+      })
+      .catch(() => {});
+  }
+
+  if (charInfo) {
+    renderCharBar(charInfo);
+  }
+
+  function renderCharBar(info) {
+    bar.classList.remove('hidden');
+    nameEl.textContent = info.name + (info.scene_style ? ` · ${info.scene_style}` : '');
+    // 显示第一张参考图作为缩略图
+    if (info.reference_images && info.reference_images.length > 0) {
+      thumb.src = '/' + info.reference_images[0];
+      thumb.style.display = 'block';
+    } else {
+      thumb.style.display = 'none';
+    }
+  }
+
+  // 清除按钮
+  clearBtn?.addEventListener('click', () => {
+    localStorage.removeItem('cyberdate_selected_character');
+    bar.classList.add('hidden');
+    // 清除 URL 中的 character 参数
+    const url = new URL(window.location);
+    url.searchParams.delete('character');
+    window.history.replaceState({}, '', url);
+  });
+
+  // 清除 URL 中的 character 参数（避免刷新时重复处理，但保留 localStorage）
+  if (charIdFromUrl) {
+    const url = new URL(window.location);
+    url.searchParams.delete('character');
+    window.history.replaceState({}, '', url);
+  }
+})();
+
+// ----------------------------------------------------------
+// 强制刷新按钮 — 清除缓存并重新加载页面
+// ----------------------------------------------------------
+document.getElementById('hardRefreshBtn')?.addEventListener('click', () => {
+  // 清除 localStorage 中的剧情配置缓存
+  localStorage.removeItem('storyConfig');
+  // 带时间戳参数强制刷新，绕过浏览器缓存
+  window.location.href = window.location.pathname + '?t=' + Date.now();
+});
+
+// ==========================================================
+// AI 剧情生成 — 前端逻辑
+// ==========================================================
+
+(function initAIStoryGenerator() {
+  const aiBtn = document.getElementById('aiGenerateBtn');
+  const aiDialog = document.getElementById('aiStoryDialog');
+  const closeBtn = document.getElementById('closeAiDialog');
+  const cancelBtn = document.getElementById('cancelAiGenerate');
+  const confirmBtn = document.getElementById('confirmAiGenerate');
+  const aiCharName = document.getElementById('aiCharName');
+  const providerSelect = document.getElementById('aiProviderSelect');
+  const providerStatus = document.getElementById('aiProviderStatus');
+  const customPlot = document.getElementById('aiCustomPlot');
+  const genBtnText = document.getElementById('aiGenBtnText');
+  const genBtnLoading = document.getElementById('aiGenBtnLoading');
+  const genStatus = document.getElementById('aiGenerateStatus');
+  const previewSection = document.getElementById('aiPreviewSection');
+  const previewTabs = document.getElementById('aiPreviewTabs');
+  const previewContent = document.getElementById('aiPreviewContent');
+  const applyBtn = document.getElementById('aiApplyBtn');
+  const regenBtn = document.getElementById('aiRegenBtn');
+
+  if (!aiBtn || !aiDialog) return;
+
+  let selectedMood = 'romantic';
+  let selectedDuration = 'medium';
+  let selectedCount = 1;
+  let isGenerating = false;
+  let generatedVersions = []; // { story, provider, node_count, error? }
+  let activeVersionIdx = 0;
+
+  // --- 打开对话框 ---
+  aiBtn.addEventListener('click', async () => {
+    const charId = getSelectedCharacterId();
+    if (!charId) {
+      showStatus('请先在角色库中选择一个角色', 'error');
+      return;
+    }
+
+    try {
+      const resp = await fetch(`/api/character/${charId}.json`);
+      const charData = await resp.json();
+      aiCharName.textContent = `${charData.name || charId} · ${charData.scene_style || ''}`;
+    } catch (e) {
+      aiCharName.textContent = charId;
+    }
+
+    try {
+      const resp = await fetch('/api/ai-providers');
+      const data = await resp.json();
+      providerSelect.innerHTML = '';
+      for (const p of data.providers) {
+        const opt = document.createElement('option');
+        opt.value = p.id;
+        opt.textContent = `${p.name}${p.available ? '' : ' (未配置)'}`;
+        opt.disabled = !p.available;
+        providerSelect.appendChild(opt);
+      }
+      updateProviderStatus();
+    } catch (e) {}
+
+    // 重置状态
+    genStatus.classList.add('hidden');
+    genStatus.textContent = '';
+    previewSection.classList.add('hidden');
+    aiDialog.querySelector('.ai-story-dialog').classList.remove('has-preview');
+    generatedVersions = [];
+    activeVersionIdx = 0;
+    aiDialog.classList.remove('hidden');
+  });
+
+  // --- 关闭 ---
+  function closeDialog() {
+    if (!isGenerating) aiDialog.classList.add('hidden');
+  }
+  closeBtn.addEventListener('click', closeDialog);
+  cancelBtn.addEventListener('click', closeDialog);
+  aiDialog.addEventListener('click', (e) => {
+    if (e.target === aiDialog) closeDialog();
+  });
+
+  // --- Provider ---
+  providerSelect.addEventListener('change', updateProviderStatus);
+  function updateProviderStatus() {
+    const opt = providerSelect.selectedOptions[0];
+    if (opt && opt.disabled) {
+      providerStatus.textContent = '⚠️ 该模型未配置';
+      providerStatus.className = 'ai-provider-status error';
+    } else {
+      providerStatus.textContent = '✅ 已就绪';
+      providerStatus.className = 'ai-provider-status ok';
+    }
+  }
+
+  // --- 氛围 ---
+  document.querySelectorAll('.ai-mood-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.ai-mood-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      selectedMood = btn.dataset.mood;
+    });
+  });
+
+  // --- 时长 ---
+  document.querySelectorAll('.ai-duration-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.ai-duration-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      selectedDuration = btn.dataset.duration;
+    });
+  });
+
+  // --- 生成数量 ---
+  document.querySelectorAll('.ai-count-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.ai-count-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      selectedCount = parseInt(btn.dataset.count);
+    });
+  });
+
+  // --- 生成剧本（不直接应用，先预览） ---
+  confirmBtn.addEventListener('click', async () => {
+    if (isGenerating) return;
+    const charId = getSelectedCharacterId();
+    if (!charId) {
+      genStatus.textContent = '❌ 请先选择角色';
+      genStatus.className = 'ai-generate-status error';
+      genStatus.classList.remove('hidden');
+      return;
+    }
+
+    isGenerating = true;
+    genBtnText.classList.add('hidden');
+    genBtnLoading.classList.remove('hidden');
+    confirmBtn.disabled = true;
+    cancelBtn.disabled = true;
+    genStatus.classList.remove('hidden');
+
+    const count = selectedCount;
+    generatedVersions = new Array(count).fill(null);
+    activeVersionIdx = 0;
+
+    // 显示预览区
+    previewSection.classList.remove('hidden');
+    aiDialog.querySelector('.ai-story-dialog').classList.add('has-preview');
+
+    // 创建 tabs
+    renderPreviewTabs();
+
+    // 并行/串行生成多个版本
+    genStatus.textContent = `正在生成 ${count} 个版本...`;
+    genStatus.className = 'ai-generate-status';
+
+    const promises = [];
+    for (let i = 0; i < count; i++) {
+      promises.push(generateOneVersion(charId, i));
+    }
+
+    await Promise.allSettled(promises);
+
+    // 完成
+    const successCount = generatedVersions.filter(v => v && !v.error).length;
+    if (successCount > 0) {
+      genStatus.textContent = `✅ 已生成 ${successCount}/${count} 个版本，请预览后选择`;
+      genStatus.className = 'ai-generate-status success';
+      // 自动选中第一个成功的
+      const firstOk = generatedVersions.findIndex(v => v && !v.error);
+      if (firstOk >= 0) switchPreviewTab(firstOk);
+    } else {
+      genStatus.textContent = '❌ 所有版本生成失败';
+      genStatus.className = 'ai-generate-status error';
+    }
+
+    isGenerating = false;
+    genBtnText.classList.remove('hidden');
+    genBtnLoading.classList.add('hidden');
+    confirmBtn.disabled = false;
+    cancelBtn.disabled = false;
+  });
+
+  async function generateOneVersion(charId, idx) {
+    try {
+      const resp = await fetch('/api/generate-story', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          character_id: charId,
+          provider: providerSelect.value,
+          mood: selectedMood,
+          duration: selectedDuration,
+          custom_plot: customPlot.value.trim()
+        })
+      });
+
+      const data = await resp.json();
+      if (!resp.ok || !data.success) throw new Error(data.error || '生成失败');
+
+      generatedVersions[idx] = {
+        story: data.story,
+        provider: data.provider,
+        node_count: data.node_count
+      };
+    } catch (e) {
+      generatedVersions[idx] = { error: e.message };
+    }
+    // 更新 tab 状态
+    renderPreviewTabs();
+    if (idx === activeVersionIdx) renderPreviewContent(idx);
+  }
+
+  // --- Tab 渲染 ---
+  function renderPreviewTabs() {
+    previewTabs.innerHTML = '';
+    generatedVersions.forEach((v, i) => {
+      const tab = document.createElement('button');
+      tab.className = 'ai-preview-tab' + (i === activeVersionIdx ? ' active' : '');
+      let statusClass = 'loading';
+      let statusLabel = '';
+      if (v && !v.error) {
+        statusClass = 'done';
+        statusLabel = ` · ${v.node_count}节点`;
+      } else if (v && v.error) {
+        statusClass = 'error';
+      }
+      tab.innerHTML = `版本${i + 1}${statusLabel} <span class="tab-status ${statusClass}"></span>`;
+      tab.addEventListener('click', () => switchPreviewTab(i));
+      previewTabs.appendChild(tab);
+    });
+  }
+
+  function switchPreviewTab(idx) {
+    activeVersionIdx = idx;
+    renderPreviewTabs();
+    renderPreviewContent(idx);
+  }
+
+  // --- 预览内容渲染 ---
+  function renderPreviewContent(idx) {
+    const v = generatedVersions[idx];
+    if (!v) {
+      previewContent.innerHTML = '<div style="color:#888;padding:20px;text-align:center;">⏳ 生成中...</div>';
+      return;
+    }
+    if (v.error) {
+      previewContent.innerHTML = `<div style="color:#ff5252;padding:20px;">❌ ${escHtml(v.error)}</div>`;
+      return;
+    }
+
+    const story = v.story;
+    const nodes = story.nodes || {};
+    const order = getNodeOrder(story);
+
+    let html = '';
+    order.forEach(nodeId => {
+      const node = nodes[nodeId];
+      if (!node) return;
+
+      let typeLabel = '';
+      if (node.isEnding) typeLabel = `<span class="preview-ending">🏁 结局: ${escHtml(node.endingTitle || '')}</span>`;
+      else if (node.autoNext) typeLabel = `<span class="preview-node-meta">→ ${node.autoNext}</span>`;
+
+      let choicesHtml = '';
+      if (node.choices && node.choices.length > 0) {
+        choicesHtml = '<div class="preview-choices">' +
+          node.choices.map(c => `<span class="preview-choice">「${escHtml(c.text || '')}」→ ${c.next || '?'}</span>`).join('') +
+          '</div>';
+      }
+
+      html += `
+        <div class="preview-node">
+          <div class="preview-node-id">${escHtml(nodeId)}</div>
+          <div class="preview-node-subtitle">${escHtml(node.subtitle || '（无字幕）')}</div>
+          ${node.seedance_prompt ? `<div class="preview-node-prompt">🎬 ${escHtml(node.seedance_prompt).slice(0, 100)}...</div>` : ''}
+          ${choicesHtml}
+          ${typeLabel}
+        </div>
+      `;
+    });
+
+    previewContent.innerHTML = html || '<div style="color:#888">（空剧情）</div>';
+  }
+
+  function escHtml(str) {
+    if (!str) return '';
+    const d = document.createElement('div');
+    d.textContent = str;
+    return d.innerHTML;
+  }
+
+  // --- 采用按钮 ---
+  applyBtn.addEventListener('click', async () => {
+    const v = generatedVersions[activeVersionIdx];
+    if (!v || v.error) {
+      alert('当前版本不可用，请选择其他版本');
+      return;
+    }
+
+    const story = v.story;
+
+    // 检查是否需要覆盖
+    const hasExisting = editorStory && Object.keys(editorStory.nodes || {}).length > 0;
+    if (hasExisting) {
+      try {
+        await fetch('/api/story-slot/save', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            slot_id: '_auto_backup',
+            name: '🔄 AI生成前自动备份',
+            story: JSON.parse(JSON.stringify(editorStory)),
+            is_auto: true,
+          })
+        });
+      } catch(e) {}
+
+      const ok = confirm('当前已有剧情配置，AI 生成的新剧情将覆盖现有配置。\n\n（已自动创建备份存档，可在「存档管理」中恢复）\n\n确定要替换吗？');
+      if (!ok) return;
+    }
+
+    // 应用
+    editorStory = story;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(story));
+    renderFlowTree();
+    showStatus(`AI 剧情已加载：${v.node_count} 个节点（版本${activeVersionIdx + 1}）`, 'success');
+
+    // 关闭对话框
+    aiDialog.classList.add('hidden');
+
+    // 打开一致性检查面板
+    setTimeout(() => {
+      const aside = document.getElementById('consistencyAside');
+      if (aside && !aside.classList.contains('open')) {
+        aside.classList.add('open', 'has-interacted');
+      }
+    }, 500);
+  });
+
+  // --- 重新生成 ---
+  regenBtn.addEventListener('click', () => {
+    if (isGenerating) return;
+    // 重置预览
+    previewSection.classList.add('hidden');
+    aiDialog.querySelector('.ai-story-dialog').classList.remove('has-preview');
+    generatedVersions = [];
+    genStatus.classList.add('hidden');
+    // 触发重新生成
+    confirmBtn.click();
+  });
+})();
+
+// ==========================================================
+// 存档管理系统
+// ==========================================================
+(function initSlotManager() {
+  const slotsBtn = document.getElementById('storySlotsBtn');
+  const slotsDialog = document.getElementById('slotsDialog');
+  const slotsList = document.getElementById('slotsList');
+  const slotNameInput = document.getElementById('slotNameInput');
+  const slotSaveBtn = document.getElementById('slotSaveBtn');
+  const slotsCloseBtn = document.getElementById('slotsCloseBtn');
+
+  if (!slotsBtn || !slotsDialog) return;
+
+  slotsBtn.addEventListener('click', () => {
+    slotsDialog.classList.remove('hidden');
+    loadSlotsList();
+  });
+
+  slotsCloseBtn.addEventListener('click', () => {
+    slotsDialog.classList.add('hidden');
+  });
+  slotsDialog.addEventListener('click', (e) => {
+    if (e.target === slotsDialog) slotsDialog.classList.add('hidden');
+  });
+
+  slotSaveBtn.addEventListener('click', async () => {
+    if (typeof collectNodeEditorData === 'function' && selectedNodeId) {
+      collectNodeEditorData();
+    }
+    if (!editorStory || !editorStory.nodes || Object.keys(editorStory.nodes).length === 0) {
+      alert('当前没有可保存的剧情数据');
+      return;
+    }
+    let name = slotNameInput.value.trim();
+    if (!name) {
+      const now = new Date();
+      name = '存档_' + (now.getMonth()+1) + String(now.getDate()).padStart(2,'0') + '_' + String(now.getHours()).padStart(2,'0') + String(now.getMinutes()).padStart(2,'0');
+    }
+    const slotId = 'save_' + Date.now();
+    slotSaveBtn.disabled = true;
+    slotSaveBtn.textContent = '保存中...';
+    try {
+      const res = await fetch('/api/story-slot/save', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          slot_id: slotId,
+          name: name,
+          story: JSON.parse(JSON.stringify(editorStory)),
+          is_auto: false,
+        })
+      });
+      const data = await res.json();
+      if (data.success) {
+        slotNameInput.value = '';
+        showStatus('存档「' + name + '」已保存', 'success');
+        loadSlotsList();
+      } else {
+        alert('保存失败: ' + (data.error || '未知错误'));
+      }
+    } catch(e) {
+      alert('保存失败: ' + e.message);
+    } finally {
+      slotSaveBtn.disabled = false;
+      slotSaveBtn.textContent = '保存当前';
+    }
+  });
+
+  async function loadSlotsList() {
+    slotsList.innerHTML = '<div class="slots-loading">加载中...</div>';
+    try {
+      const res = await fetch('/api/story-slots');
+      const data = await res.json();
+      if (!data.success || !data.slots || data.slots.length === 0) {
+        slotsList.innerHTML = '<div class="slots-empty">暂无存档，点击「保存当前」创建第一个存档</div>';
+        return;
+      }
+      const slots = data.slots.sort((a, b) => (b.saved_at || '').localeCompare(a.saved_at || ''));
+      slotsList.innerHTML = slots.map(function(s) {
+        var autoClass = s.is_auto ? ' auto-backup' : '';
+        var autoTag = s.is_auto ? '<span style="color:#ffa500;">自动</span>' : '';
+        return '<div class="slot-item' + autoClass + '" data-slot-id="' + s.id + '">'
+          + '<div class="slot-info">'
+          + '<div class="slot-name">' + escapeHtml(s.name) + '</div>'
+          + '<div class="slot-meta">'
+          + autoTag
+          + '<span>' + s.node_count + ' 个节点</span>'
+          + '<span>' + (s.saved_at || '未知时间') + '</span>'
+          + '</div></div>'
+          + '<div class="slot-actions">'
+          + '<button class="slot-load-btn" data-action="load" data-slot-id="' + s.id + '" data-slot-name="' + escapeHtml(s.name) + '">加载</button>'
+          + '<button class="slot-rename-btn" data-action="rename" data-slot-id="' + s.id + '" data-slot-name="' + escapeHtml(s.name) + '">改名</button>'
+          + '<button class="slot-del-btn" data-action="delete" data-slot-id="' + s.id + '" data-slot-name="' + escapeHtml(s.name) + '">删除</button>'
+          + '</div></div>';
+      }).join('');
+
+      slotsList.querySelectorAll('button[data-action]').forEach(function(btn) {
+        btn.addEventListener('click', handleSlotAction);
+      });
+    } catch(e) {
+      slotsList.innerHTML = '<div class="slots-empty">加载失败: ' + e.message + '</div>';
+    }
+  }
+
+  async function handleSlotAction(e) {
+    var action = e.target.dataset.action;
+    var slotId = e.target.dataset.slotId;
+    var slotName = e.target.dataset.slotName;
+
+    if (action === 'load') {
+      if (!confirm('确定加载存档「' + slotName + '」？\n\n当前编辑中的内容将被替换。')) return;
+      try {
+        var res = await fetch('/api/story-slot/load', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ slot_id: slotId })
+        });
+        var data = await res.json();
+        if (data.success && data.story) {
+          editorStory = data.story;
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(editorStory));
+          selectedNodeId = null;
+          document.getElementById('nodeEditor').classList.add('hidden');
+          renderFlowTree();
+          showStatus('已加载存档「' + slotName + '」', 'success');
+          slotsDialog.classList.add('hidden');
+        } else {
+          alert('加载失败: ' + (data.error || '未知错误'));
+        }
+      } catch(e2) {
+        alert('加载失败: ' + e2.message);
+      }
+    }
+
+    if (action === 'delete') {
+      if (!confirm('确定删除存档「' + slotName + '」？此操作不可恢复。')) return;
+      try {
+        var res = await fetch('/api/story-slot/delete', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ slot_id: slotId })
+        });
+        var data = await res.json();
+        if (data.success) {
+          showStatus('存档「' + slotName + '」已删除', 'success');
+          loadSlotsList();
+        } else {
+          alert('删除失败: ' + (data.error || '未知错误'));
+        }
+      } catch(e2) {
+        alert('删除失败: ' + e2.message);
+      }
+    }
+
+    if (action === 'rename') {
+      var newName = prompt('输入新的存档名称：', slotName);
+      if (!newName || newName.trim() === '' || newName.trim() === slotName) return;
+      try {
+        var res = await fetch('/api/story-slot/rename', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ slot_id: slotId, name: newName.trim() })
+        });
+        var data = await res.json();
+        if (data.success) {
+          showStatus('存档已重命名为「' + newName.trim() + '」', 'success');
+          loadSlotsList();
+        } else {
+          alert('重命名失败: ' + (data.error || '未知错误'));
+        }
+      } catch(e2) {
+        alert('重命名失败: ' + e2.message);
+      }
+    }
+  }
+
+  function escapeHtml(str) {
+    var div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+})();
+
+// ==========================================================
+// 角色一致性检查模块
+// ==========================================================
+(function initConsistencyChecker() {
+  const footerBtn = document.getElementById('consistencyCheckBtn');
+  const aside = document.getElementById('consistencyAside');
+  const toggleBtn = document.getElementById('consistencyToggleBtn');
+  const startBtn = document.getElementById('startConsistencyCheck');
+  const modeSelect = document.getElementById('consistencyMode');
+  const frameOptions = document.getElementById('frameOptions');
+  const providerSelect = document.getElementById('consistencyProvider');
+
+  if (!aside || !footerBtn) return;
+
+  // ─── 面板开关 ───
+  function openPanel() {
+    aside.classList.add('open', 'has-interacted');
+  }
+  function closePanel() {
+    aside.classList.remove('open');
+    if (toggleBtn) toggleBtn.style.right = '';
+  }
+  function togglePanel() {
+    if (aside.classList.contains('open')) closePanel();
+    else openPanel();
+  }
+
+  // 底部按钮 — 切换面板
+  footerBtn.addEventListener('click', () => {
+    aside.classList.add('has-interacted');
+    togglePanel();
+  });
+
+  // 折叠把手
+  if (toggleBtn) toggleBtn.addEventListener('click', togglePanel);
+
+  // ─── 右面板拖拽调宽 ───
+  (function initConsistencyResize() {
+    const handle = document.getElementById('consistencyResizeHandle');
+    if (!handle) return;
+
+    const MIN_WIDTH = 280;
+    const MAX_WIDTH = 700;
+    let isDragging = false;
+    let overlay = null;
+
+    handle.addEventListener('mousedown', (e) => {
+      if (!aside.classList.contains('open')) return;
+      e.preventDefault();
+      isDragging = true;
+      handle.classList.add('active');
+
+      // 全屏覆盖层防止 iframe/video 吞掉 mousemove
+      overlay = document.createElement('div');
+      overlay.className = 'resize-overlay';
+      document.body.appendChild(overlay);
+
+      // 关闭 transition 避免拖拽延迟
+      aside.style.transition = 'none';
+      toggleBtn.style.transition = 'none';
+      const inner = aside.querySelector('.consistency-aside-inner');
+      if (inner) inner.style.transition = 'none';
+
+      const onMouseMove = (e) => {
+        if (!isDragging) return;
+        let w = Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, window.innerWidth - e.clientX));
+        document.documentElement.style.setProperty('--consistency-width', w + 'px');
+        toggleBtn.style.right = w + 'px';
+      };
+
+      const onMouseUp = () => {
+        isDragging = false;
+        handle.classList.remove('active');
+        if (overlay) { overlay.remove(); overlay = null; }
+        document.removeEventListener('mousemove', onMouseMove);
+        document.removeEventListener('mouseup', onMouseUp);
+        // 恢复 transition
+        aside.style.transition = '';
+        toggleBtn.style.transition = '';
+        const inner = aside.querySelector('.consistency-aside-inner');
+        if (inner) inner.style.transition = '';
+      };
+
+      document.addEventListener('mousemove', onMouseMove);
+      document.addEventListener('mouseup', onMouseUp);
+    });
+  })();
+
+
+  // ─── Provider 动态加载 ───
+  fetch('/api/ai-providers')
+    .then(r => r.json())
+    .then(data => {
+      if (!data.providers) return;
+      providerSelect.innerHTML = '';
+      data.providers.forEach(p => {
+        const opt = document.createElement('option');
+        opt.value = p.id;
+        opt.textContent = `${p.name} (${p.model})`;
+        opt.disabled = !p.available;
+        providerSelect.appendChild(opt);
+      });
+      // 默认选 gemini（多模态首选）
+      const gemOpt = providerSelect.querySelector('option[value="gemini"]');
+      if (gemOpt && !gemOpt.disabled) gemOpt.selected = true;
+    })
+    .catch(() => {});
+
+  // ─── 模式切换 ───
+  modeSelect.addEventListener('change', () => {
+    frameOptions.classList.toggle('hidden', modeSelect.value !== 'visual');
+  });
+
+  // ─── 帧数预设按钮 ───
+  document.querySelectorAll('.cc-frame-preset').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.cc-frame-preset').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const ci = document.getElementById('customFrameCount');
+      if (ci) ci.value = '';
+    });
+  });
+  const customInput = document.getElementById('customFrameCount');
+  if (customInput) {
+    customInput.addEventListener('input', () => {
+      if (customInput.value) {
+        document.querySelectorAll('.cc-frame-preset').forEach(b => b.classList.remove('active'));
+      }
+    });
+  }
+
+  // ─── 获取帧数 ───
+  function getFrameCount() {
+    const ci = document.getElementById('customFrameCount');
+    if (ci && ci.value && parseInt(ci.value) > 0) return parseInt(ci.value);
+    const active = document.querySelector('.cc-frame-preset.active');
+    return active ? parseInt(active.dataset.count) : 3;
+  }
+
+  // ─── 视频截帧（Canvas API） ───
+  function extractFramesFromVideo(videoUrl, count, sampling) {
+    return new Promise((resolve, reject) => {
+      const video = document.createElement('video');
+      video.crossOrigin = 'anonymous';
+      video.muted = true;
+      video.preload = 'auto';
+
+      video.onloadedmetadata = () => {
+        const duration = video.duration;
+        if (!duration || duration < 0.5) {
+          resolve([]);
+          return;
+        }
+
+        const times = [];
+        if (sampling === 'random') {
+          for (let i = 0; i < count; i++) {
+            times.push(Math.random() * duration * 0.95 + duration * 0.025);
+          }
+          times.sort((a, b) => a - b);
+        } else {
+          // even
+          const step = duration / (count + 1);
+          for (let i = 1; i <= count; i++) {
+            times.push(step * i);
+          }
+        }
+
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+        const frames = [];
+        let idx = 0;
+
+        function captureNext() {
+          if (idx >= times.length) {
+            video.remove();
+            resolve(frames);
+            return;
+          }
+          video.currentTime = times[idx];
+        }
+
+        video.onseeked = () => {
+          canvas.width = video.videoWidth;
+          canvas.height = video.videoHeight;
+          ctx.drawImage(video, 0, 0);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+          const base64 = dataUrl.split(',')[1];
+          frames.push({
+            frame_index: idx,
+            data: base64,
+            mime_type: 'image/jpeg',
+            time: times[idx].toFixed(2)
+          });
+          idx++;
+          captureNext();
+        };
+
+        captureNext();
+      };
+
+      video.onerror = () => {
+        resolve([]); // Skip failed videos silently
+      };
+
+      video.src = videoUrl;
+    });
+  }
+
+  // ─── 开始检查 ───
+  startBtn.addEventListener('click', async () => {
+    const characterId = getSelectedCharacterId();
+    if (!characterId) {
+      alert('请先选择一个角色');
+      return;
+    }
+    if (!editorStory || !editorStory.nodes || Object.keys(editorStory.nodes).length === 0) {
+      alert('当前没有剧情数据');
+      return;
+    }
+
+    const mode = modeSelect.value;
+    const provider = providerSelect.value;
+    const frameCount = getFrameCount();
+    const frameSampling = (document.getElementById('frameSampling') || {}).value || 'even';
+
+    // 显示 loading
+    const resultsDiv = document.getElementById('consistencyResults');
+    const issuesDiv = document.getElementById('consistencyIssues');
+    const passedDiv = document.getElementById('consistencyPassed');
+    resultsDiv.classList.remove('hidden');
+    resultsDiv.innerHTML = '<div class="consistency-loading"><div class="spinner"></div><span>正在检查中...</span></div>';
+    issuesDiv.innerHTML = '';
+    passedDiv.innerHTML = '';
+
+    // 禁用开始按钮
+    startBtn.disabled = true;
+    startBtn.textContent = '⏳ 检查中...';
+
+    try {
+      let frames = [];
+
+      // 视觉模式：提取视频帧
+      if (mode === 'visual') {
+        resultsDiv.innerHTML = '<div class="consistency-loading"><div class="spinner"></div><span>正在截取视频帧...</span></div>';
+
+        const nodes = editorStory.nodes;
+        for (const [nodeId, node] of Object.entries(nodes)) {
+          if (!node.video) continue;
+          const videoUrl = '/' + node.video;
+          try {
+            const nodeFrames = await extractFramesFromVideo(videoUrl, frameCount, frameSampling);
+            nodeFrames.forEach(f => {
+              f.node_id = nodeId;
+            });
+            frames = frames.concat(nodeFrames);
+          } catch (e) {
+            console.warn(`截帧失败 [${nodeId}]:`, e);
+          }
+        }
+
+        if (frames.length === 0) {
+          resultsDiv.innerHTML = '<div class="consistency-loading"><span>⚠️ 未能截取到任何视频帧。请确保节点已配置视频文件。</span></div>';
+          startBtn.disabled = false;
+          startBtn.textContent = '▶ 开始检查';
+          return;
+        }
+
+        resultsDiv.innerHTML = `<div class="consistency-loading"><div class="spinner"></div><span>已截取 ${frames.length} 帧，正在 AI 分析中...</span></div>`;
+      }
+
+      // 发送请求
+      const body = {
+        character_id: characterId,
+        provider: provider,
+        story: editorStory,
+        mode: mode,
+        frame_count: frameCount,
+        frame_sampling: frameSampling
+      };
+      if (mode === 'visual' && frames.length > 0) {
+        body.frames = frames;
+      }
+
+      const resp = await fetch('/api/consistency-check', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+
+      const result = await resp.json();
+      if (!result.success) throw new Error(result.error || '检查失败');
+
+      renderReport(result.report);
+
+    } catch (e) {
+      resultsDiv.innerHTML = '';
+      resultsDiv.classList.add('hidden');
+      issuesDiv.innerHTML = `<div class="issue-item severity-error"><div class="issue-detail">❌ ${escapeHtml(e.message)}</div></div>`;
+    } finally {
+      startBtn.disabled = false;
+      startBtn.textContent = '▶ 开始检查';
+    }
+  });
+
+  // ─── 渲染报告 ───
+  function renderReport(report) {
+    const resultsDiv = document.getElementById('consistencyResults');
+    resultsDiv.classList.remove('hidden');
+
+    const score = report.overall_score || 0;
+    const scoreClass = score >= 80 ? 'high' : score >= 60 ? 'mid' : 'low';
+    const fillColor = score >= 80 ? '#69f0ae' : score >= 60 ? '#ffab40' : '#ff5252';
+    const stats = report.stats || {};
+    const modeLabel = stats.mode === 'visual' ? '🎬 视觉检查' : '📝 文本检查';
+
+    resultsDiv.innerHTML = `
+      <div class="consistency-score-bar"><div class="score-fill" id="scoreFill"></div></div>
+      <div class="consistency-score">一致性评分：<span class="score-num ${scoreClass}">${score}</span> / 100</div>
+      <div class="consistency-summary">${escapeHtml(report.summary || '')}</div>
+      <div class="consistency-stats">
+        <span class="stat-item stat-error">错误 ${stats.errors || 0}</span>
+        <span class="stat-item stat-warning">警告 ${stats.warnings || 0}</span>
+        <span class="stat-item stat-info">建议 ${stats.infos || 0}</span>
+        <span class="stat-item stat-passed">通过 ${(report.passed_checks || []).length}</span>
+      </div>
+      <div style="font-size:0.72rem;color:#666;margin-bottom:4px;">
+        ${modeLabel} · 检查节点：${stats.nodes_checked || 0}
+        ${stats.frames_checked ? ' · 分析帧数：' + stats.frames_checked : ''}
+      </div>
+    `;
+
+    // Animate score bar
+    requestAnimationFrame(() => {
+      const fill = document.getElementById('scoreFill');
+      if (fill) {
+        fill.style.background = fillColor;
+        fill.style.width = score + '%';
+      }
+    });
+
+    // 问题列表
+    const issues = report.issues || [];
+    const issuesDiv = document.getElementById('consistencyIssues');
+    const categoryLabels = { appearance: '外观', personality: '性格', background: '背景', continuity: '连贯' };
+
+    if (issues.length > 0) {
+      issuesDiv.innerHTML = issues.map(issue => {
+        const sev = issue.severity || 'info';
+        const sevLabel = { error: 'ERROR', warning: 'WARNING', info: 'INFO' }[sev] || sev;
+        return `
+          <div class="issue-item severity-${sev}">
+            <div class="issue-badges">
+              <span class="issue-badge severity severity-${sev}">${sevLabel}</span>
+              <span class="issue-badge node-id">${escapeHtml(issue.node_id || '—')}</span>
+              <span class="issue-badge category">${categoryLabels[issue.category] || issue.category || ''}</span>
+            </div>
+            <div class="issue-detail">${escapeHtml(issue.detail || '')}</div>
+            ${issue.suggestion ? `<div class="issue-suggestion">💡 ${escapeHtml(issue.suggestion)}</div>` : ''}
+          </div>
+        `;
+      }).join('');
+    } else {
+      issuesDiv.innerHTML = '';
+    }
+
+    // 通过项
+    const passed = report.passed_checks || [];
+    const passedDiv = document.getElementById('consistencyPassed');
+    if (passed.length > 0) {
+      passedDiv.innerHTML = `
+        <h4 style="font-size:0.82rem;color:#69f0ae;margin:10px 0 6px;">✅ 通过的检查项</h4>
+        ${passed.map(p => `<div class="passed-item">${escapeHtml(p)}</div>`).join('')}
+      `;
+    } else {
+      passedDiv.innerHTML = '';
+    }
+  }
+
+  function escapeHtml(str) {
+    if (!str) return '';
+    var div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+})();

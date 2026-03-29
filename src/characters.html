@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CyberDate — 角色库</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="characters.css" />
+</head>
+<body>
+
+  <div class="char-page">
+
+    <!-- 顶部标题栏 -->
+    <header class="char-header">
+      <div class="char-header-left">
+        <div class="char-logo">CYBER<span>CAST</span></div>
+        <div class="char-subtitle">角色库</div>
+      </div>
+      <div class="char-header-right">
+        <a href="/" class="tool-link-btn">← 返回编辑器</a>
+      </div>
+    </header>
+
+    <!-- 主区域：左侧角色列表 + 右侧详情/创建 -->
+    <div class="char-main">
+
+      <!-- 左侧角色列表 -->
+      <aside class="char-list-panel">
+        <div class="char-list-header">
+          <span>// 已有角色</span>
+          <button id="newCharBtn" class="editor-btn cyan-btn small-btn">+ 新建</button>
+        </div>
+        <div id="charList" class="char-list">
+          <div class="char-empty">暂无角色，点击新建</div>
+        </div>
+      </aside>
+
+      <!-- 右侧内容区 -->
+      <main class="char-detail-panel">
+
+        <!-- 空状态 -->
+        <div id="charEmpty" class="char-detail-empty">
+          <div class="placeholder-icon">👤</div>
+          <p>选择一个角色查看详情，或新建角色</p>
+        </div>
+
+        <!-- 新建/编辑表单 -->
+        <div id="charForm" class="char-form hidden">
+          <h2 id="charFormTitle" class="char-section-title">// 新建角色</h2>
+
+          <div class="char-form-grid">
+            <!-- 左列：基本信息 -->
+            <div class="char-form-col">
+              <div class="editor-field">
+                <label class="field-label">角色 ID（英文，如 luna）</label>
+                <input id="charIdInput" type="text" class="editor-input" placeholder="luna" />
+              </div>
+              <div class="editor-field">
+                <label class="field-label">角色名</label>
+                <input id="charNameInput" type="text" class="editor-input" placeholder="露娜" />
+              </div>
+              <div class="editor-field">
+                <label class="field-label">性格</label>
+                <textarea id="charPersonality" class="editor-textarea" rows="3" placeholder="温柔、神秘、带有一点调皮..."></textarea>
+              </div>
+              <div class="editor-field">
+                <label class="field-label">背景信息</label>
+                <textarea id="charBackground" class="editor-textarea" rows="3" placeholder="赛博朋克世界的夜店驻唱歌手..."></textarea>
+              </div>
+            </div>
+
+            <!-- 右列：图片上传 -->
+            <div class="char-form-col">
+              <div class="editor-field">
+                <label class="field-label">角色参考图</label>
+                <div id="charImageDrop" class="char-image-drop">
+                  <div class="drop-placeholder" id="dropPlaceholder">
+                    <div class="drop-icon">📸</div>
+                    <p>拖拽图片到这里，或点击选择</p>
+                  </div>
+                  <div id="charImagePreviewList" class="char-image-preview-list hidden"></div>
+                  <input id="charImageInput" type="file" accept="image/*" class="hidden" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Gemini API Key -->
+          <div class="editor-field">
+            <label class="field-label">Gemini API Key（用于自动分析角色特征）</label>
+            <div class="api-key-row">
+              <input id="geminiKeyInput" type="password" class="editor-input" placeholder="AIzaSy..." />
+              <button id="toggleKeyVisibility" class="editor-btn dim-btn small-btn">显示</button>
+            </div>
+            <div class="field-hint">Key 仅存储在浏览器本地，不会上传到任何服务器</div>
+          </div>
+
+          <!-- 操作按钮 -->
+          <div class="char-form-actions">
+            <button id="saveCharBtn" class="editor-btn cyan-btn">保存角色</button>
+            <button id="analyzeCharBtn" class="editor-btn purple-btn">🔍 AI 分析特征</button>
+            <button id="cancelCharBtn" class="editor-btn dim-btn">取消</button>
+          </div>
+        </div>
+
+        <!-- 角色详情展示 -->
+        <div id="charDetail" class="char-detail hidden">
+          <div class="char-detail-header">
+            <div>
+              <h2 id="detailName" class="char-section-title">// 角色名</h2>
+              <span id="detailStyle" class="char-style-tag">风格</span>
+            </div>
+            <div class="char-detail-actions">
+              <button id="editCharBtn" class="editor-btn cyan-btn small-btn">编辑</button>
+              <button id="analyzeFromDetail" class="editor-btn purple-btn small-btn">🔍 AI 分析</button>
+              <button id="selectCharBtn" class="editor-btn purple-btn small-btn">选择此角色 →</button>
+              <button id="deleteCharBtn" class="editor-btn danger-btn small-btn">删除</button>
+            </div>
+          </div>
+
+          <div class="char-detail-body">
+            <!-- 参考图 -->
+            <div class="char-detail-image-wrap">
+              <img id="detailImage" class="char-detail-image" />
+            </div>
+
+            <!-- 信息面板 -->
+            <div class="char-detail-info">
+              <div class="info-section">
+                <h3 class="info-title">性格</h3>
+                <p id="detailPersonality" class="info-text">-</p>
+              </div>
+              <div class="info-section">
+                <h3 class="info-title">背景</h3>
+                <p id="detailBackground" class="info-text">-</p>
+              </div>
+              <div class="info-section">
+                <h3 class="info-title">不可变特征</h3>
+                <div id="detailImmutable" class="info-tags"></div>
+              </div>
+              <div class="info-section">
+                <h3 class="info-title">外貌特征</h3>
+                <table id="detailFeatures" class="features-table">
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </main>
+    </div>
+
+    <!-- 状态提示 -->
+    <div id="charStatus" class="editor-status hidden"></div>
+  </div>
+
+  <script src="characters.js"></script>
+</body>
+</html>

@@ -7,7 +7,9 @@
 // 游戏内部状态
 let storyData = null;      // 当前运行的剧情数据
 let currentNode = null;    // 当前节点对象
+let currentNodeId = null;  // 当前节点 ID（用于重播）
 let typingTimer = null;    // 打字机定时器 ID
+let autoPlayMode = false;  // 自动播放模式：true=自动跳转，false=需点击继续
 
 // DOM 元素引用（游戏区内部元素）
 const gameVideo        = document.getElementById('gameVideo');
@@ -20,6 +22,7 @@ const endingTitle      = document.getElementById('endingTitle');
 const endingScore      = document.getElementById('endingScore');
 const endingSubtitle   = document.getElementById('endingSubtitle');
 const restartBtn       = document.getElementById('restartBtn');
+const replayBtn        = document.getElementById('replayBtn');
 
 // ----------------------------------------------------------
 // startGame — 由 editor.js 调用，传入剧情数据并启动游戏
@@ -73,6 +76,10 @@ function playNode(nodeId) {
   }
 
   currentNode = node;
+  currentNodeId = nodeId;
+
+  // 隐藏重播按钮
+  replayBtn.classList.add('hidden');
 
   // 重置界面状态
   hideSubtitle();
@@ -108,16 +115,25 @@ function onVideoEnd() {
   typewriterEffect(currentNode.subtitle, () => {
     // 打字机效果完成后，标记完成，根据节点类型决定下一步
     subtitleText.classList.add('typing-done');
+    // 显示重播按钮（结局节点除外）
+    if (!currentNode.isEnding) {
+      replayBtn.classList.remove('hidden');
+    }
     if (currentNode.isEnding) {
       // 结局节点：显示结算画面
       setTimeout(() => {
         showEnding(currentNode);
       }, 800);
     } else if (currentNode.autoNext) {
-      // 自动跳转节点：延迟 1.2 秒后自动进入下一节点
-      setTimeout(() => {
-        playNode(currentNode.autoNext);
-      }, 1200);
+      if (autoPlayMode) {
+        // 自动模式：延迟后自动跳转
+        setTimeout(() => {
+          playNode(currentNode.autoNext);
+        }, 1200);
+      } else {
+        // 手动模式：显示"点击继续"按钮
+        showContinueButton(currentNode.autoNext);
+      }
     } else {
       // 普通节点：显示选项按钮
       showChoices(currentNode.choices);
@@ -154,6 +170,21 @@ function typewriterEffect(text, onComplete) {
   }
 
   typeNextChar();
+}
+
+// ----------------------------------------------------------
+// showContinueButton — 显示"点击继续"按钮，用于 autoNext 节点
+// ----------------------------------------------------------
+function showContinueButton(nextNodeId) {
+  choicesArea.innerHTML = '';
+  const btn = document.createElement('button');
+  btn.classList.add('choice-btn', 'continue-btn');
+  btn.textContent = '点击继续';
+  btn.addEventListener('click', () => {
+    playNode(nextNodeId);
+  });
+  choicesArea.appendChild(btn);
+  choicesArea.classList.remove('hidden');
 }
 
 // ----------------------------------------------------------
@@ -230,3 +261,27 @@ function hideEnding() {
 // 绑定重新开始按钮的点击事件
 // ----------------------------------------------------------
 restartBtn.addEventListener('click', restartGame);
+
+
+// ----------------------------------------------------------
+// replayCurrentNode — 重播当前片段（视频 + 字幕）
+// ----------------------------------------------------------
+function replayCurrentNode() {
+  if (!currentNodeId || !storyData) return;
+  playNode(currentNodeId);
+}
+
+// 重播按钮点击事件
+replayBtn.addEventListener('click', replayCurrentNode);
+
+// R 键快捷键触发重播（仅游戏运行时生效）
+document.addEventListener('keydown', (e) => {
+  // 忽略输入框内的按键
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
+  if (e.key === 'r' || e.key === 'R') {
+    // 仅在重播按钮可见时生效
+    if (!replayBtn.classList.contains('hidden')) {
+      replayCurrentNode();
+    }
+  }
+});

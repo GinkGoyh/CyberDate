@@ -9,6 +9,7 @@
     "reaction": {
       "video": "videos/reaction.mp4",
       "subtitle": "她轻声说：我以为你不会来这种场合…我可以邀请你一起跳支舞吗？",
+      "branchMode": "fake",
       "choices": [
         {
           "text": "可以",
@@ -22,12 +23,13 @@
     },
     "stand_up": {
       "video": "videos/stand_up.mp4",
-      "subtitle": "她的手指轻轻落在你的肩上，带着若有若无的香气…",
+      "subtitle": "她的伸出手做邀请姿势，带着若有若无的香气…",
       "autoNext": "dance_start"
     },
     "dance_start": {
       "video": "videos/dance_start.mp4",
-      "subtitle": "她的舞步轻盈，每一次旋转都离你更近了一些…",
+      "subtitle": "你握住她的手，她借力贴近，手轻轻搭上她的肩膀，身体几乎贴紧",
+      "branchMode": "fake",
       "choices": [
         {
           "text": "把她拉近一点",
@@ -40,7 +42,7 @@
       ]
     },
     "close_dance": {
-      "video": "videos/close_dance.mp4",
+      "video": "videos/close_dance.mov",
       "subtitle": "你能感受到她加快的心跳…",
       "autoNext": "whisper"
     },
