@@ -70,7 +70,7 @@ SYSTEM_PROMPT = """你是一个专业的互动视频游戏剧情设计师。你�
 5. 剧情要有起承转合，节奏合理
 6. 每个节点的语音风格描述必须与角色的 voice 设定一致"""
 
-def build_user_prompt(character, mood, duration, custom_plot=""):
+def build_user_prompt(character, mood, duration, custom_plot="", prompt_lang="zh"):
     """构建用户 prompt"""
     
     # 节点数量建议
@@ -138,7 +138,7 @@ def build_user_prompt(character, mood, duration, custom_plot=""):
     return prompt
 
 
-def generate_story(character_id, provider, mood="romantic", duration="medium", custom_plot=""):
+def generate_story(character_id, provider, mood="romantic", duration="medium", custom_plot="", prompt_lang="zh"):
     """
     生成剧情的主函数
     
@@ -161,7 +161,7 @@ def generate_story(character_id, provider, mood="romantic", duration="medium", c
         character = json.load(f)
     
     # 构建 prompt
-    user_prompt = build_user_prompt(character, mood, duration, custom_plot)
+    user_prompt = build_user_prompt(character, mood, duration, custom_plot, prompt_lang=prompt_lang)
     
     # 调用 AI
     response_text = provider.generate(

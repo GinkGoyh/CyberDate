@@ -76,10 +76,80 @@
 
         <!-- 视频提示词 (Seedance) -->
         <div class="editor-field seedance-field">
-          <label class="field-label">🎬 视频提示词 <small class="field-hint">(画面 + 台词 + 语音风格)</small></label>
-          <textarea id="seedanceInput" class="editor-textarea seedance-textarea" rows="5" placeholder="First-person POV entering a cyberpunk bar. A woman with golden hair in a red-black corset dress turns around, her voice soft and slightly shy: &quot;Commander... I didn&#39;t expect to see you here.&quot; Voice: warm alto, gentle, slightly breathless with a hint of nervousness."></textarea>
+          <div class="seedance-header-row">
+            <label class="field-label">🎬 视频提示词 <small class="field-hint">(画面 + 台词 + 语音风格)</small></label>
+            <div class="seedance-lang-switch">
+              <span class="lang-label">提示词语言</span>
+              <button id="seedanceLangToggle" class="lang-toggle-btn" data-lang="zh" title="切换提示词语言">
+                <span class="lang-opt" data-val="zh">中文</span>
+                <span class="lang-opt" data-val="en">EN</span>
+              </button>
+            </div>
+          </div>
+          <textarea id="seedanceInput" class="editor-textarea seedance-textarea" rows="5" placeholder="第一人称视角推门进入赛博朋克酒吧。@角色参考图 一个金发女性身穿红黑束身裙转过身来，语气温柔带着一丝害羞："指挥官……没想到你会来。" 声音：温柔的女中音，轻柔的，略带紧张的气息。"></textarea>
+
+          <!-- 参考素材槽位 -->
+          <div class="seedance-refs-panel">
+            <div class="refs-header">
+              <span class="refs-title">📎 参考素材</span>
+              <button id="seedanceRefsToggle" class="editor-btn dim-btn tiny-btn">展开</button>
+            </div>
+            <div id="seedanceRefsBody" class="refs-body hidden">
+              <div class="refs-grid">
+                <div class="ref-slot" data-slot="character">
+                  <div class="ref-slot-header">
+                    <span>👤 角色参考图</span>
+                    <small class="ref-hint">提示词中用 @角色参考图 引用</small>
+                  </div>
+                  <div class="ref-slot-drop" data-slot="character">
+                    <input type="file" accept="image/*" class="ref-file-input hidden" data-slot="character" />
+                    <div class="ref-slot-preview hidden" data-slot="character"></div>
+                    <div class="ref-slot-placeholder">拖拽或点击上传</div>
+                  </div>
+                </div>
+                <div class="ref-slot" data-slot="scene">
+                  <div class="ref-slot-header">
+                    <span>🏙️ 场景参考图</span>
+                    <small class="ref-hint">提示词中用 @场景参考图 引用</small>
+                  </div>
+                  <div class="ref-slot-drop" data-slot="scene">
+                    <input type="file" accept="image/*" class="ref-file-input hidden" data-slot="scene" />
+                    <div class="ref-slot-preview hidden" data-slot="scene"></div>
+                    <div class="ref-slot-placeholder">拖拽或点击上传</div>
+                  </div>
+                </div>
+                <div class="ref-slot" data-slot="firstframe">
+                  <div class="ref-slot-header">
+                    <span>🖼️ 首帧图</span>
+                    <small class="ref-hint">提示词中用 @首帧 引用，作为视频起始画面</small>
+                  </div>
+                  <div class="ref-slot-drop" data-slot="firstframe">
+                    <input type="file" accept="image/*" class="ref-file-input hidden" data-slot="firstframe" />
+                    <div class="ref-slot-preview hidden" data-slot="firstframe"></div>
+                    <div class="ref-slot-placeholder">拖拽或点击上传</div>
+                  </div>
+                </div>
+              </div>
+              <div class="refs-tip">
+                <details>
+                  <summary>💡 Seedance 2.0 提示词写法指南</summary>
+                  <div class="refs-tip-content">
+                    <p><strong>@ 引用系统</strong>：在提示词中用 <code>@素材名</code> 指定素材用途</p>
+                    <ul>
+                      <li><code>@角色参考图 作为首帧</code> — 以角色图为起始画面</li>
+                      <li><code>@场景参考图 参考场景环境</code> — 使用场景图的环境风格</li>
+                      <li><code>@首帧 作为视频起始画面</code> — 精确控制首帧</li>
+                    </ul>
+                    <p><strong>结构模板</strong>：<code>[场景描述] @角色参考图 [角色动作+表情] [台词] [语音风格]</code></p>
+                    <p><strong>支持</strong>：最多9张图 + 3个视频 + 3个音频，总计12个素材</p>
+                  </div>
+                </details>
+              </div>
+            </div>
+          </div>
+
           <div class="seedance-translate-row">
-            <button id="seedanceTranslateBtn" class="editor-btn translate-btn" title="翻译为中文">🌐 查看中文翻译</button>
+            <button id="seedanceTranslateBtn" class="editor-btn translate-btn" title="翻译提示词">🌐 <span id="translateBtnText">查看英文翻译</span></button>
             <div id="seedanceTranslation" class="seedance-translation hidden"></div>
           </div>
         </div>

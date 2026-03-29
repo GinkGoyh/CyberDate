@@ -897,6 +897,7 @@ class CyberDateHandler(http.server.SimpleHTTPRequestHandler):
 
             text = data.get('text', '').strip()
             provider_id = data.get('provider', 'gemini')
+            target_lang = data.get('target_lang', 'zh')  # 'zh' or 'en'
 
             if not text:
                 self.send_json(400, {'error': '请提供待翻译文本'})
@@ -905,13 +906,20 @@ class CyberDateHandler(http.server.SimpleHTTPRequestHandler):
             from ai_providers import get_provider
             provider = get_provider(provider_id)
 
-            prompt = f"""请将以下英文视频提示词翻译为中文，保持专业影视描述风格。只输出翻译结果，不要添加任何说明或额外内容。
+            if target_lang == 'en':
+                prompt = f"""请将以下中文视频提示词翻译为英文，保持专业影视描述风格。@ 引用标记（如 @角色参考图、@场景参考图、@首帧）翻译为对应英文标记（@character_ref、@scene_ref、@first_frame）。只输出翻译结果，不要添加任何说明。
 
 {text}"""
+                system_prompt = "你是一个专业的影视翻译，擅长将中文视频场景描述翻译为地道自然的英文。保持 @ 引用标记格式。"
+            else:
+                prompt = f"""请将以下英文视频提示词翻译为中文，保持专业影视描述风格。@ 引用标记（如 @character_ref、@scene_ref、@first_frame）翻译为对应中文标记（@角色参考图、@场景参考图、@首帧）。只输出翻译结果，不要添加任何说明。
+
+{text}"""
+                system_prompt = "你是一个专业的影视翻译，擅长将英文视频场景描述翻译为流畅自然的中文。保持 @ 引用标记格式。"
 
             result = provider.generate(
                 prompt=prompt,
-                system_prompt="你是一个专业的影视翻译，擅长将英文视频场景描述翻译为流畅自然的中文。",
+                system_prompt=system_prompt,
                 temperature=0.2,
                 max_tokens=2048
             )
@@ -946,6 +954,7 @@ class CyberDateHandler(http.server.SimpleHTTPRequestHandler):
             mood = data.get('mood', 'romantic')
             duration = data.get('duration', 'medium')
             custom_plot = data.get('custom_plot', '')
+            prompt_lang = data.get('prompt_lang', 'zh')
 
             if not character_id:
                 self.send_json(400, {'error': '请先选择一个角色'})
@@ -960,7 +969,8 @@ class CyberDateHandler(http.server.SimpleHTTPRequestHandler):
                 provider=provider,
                 mood=mood,
                 duration=duration,
-                custom_plot=custom_plot
+                custom_plot=custom_plot,
+                prompt_lang=prompt_lang
             )
 
             self.send_json(200, {

@@ -318,6 +318,8 @@ function openNodeEditor(nodeId) {
     seedanceTransDiv.classList.add('hidden');
     seedanceTransDiv.innerHTML = '';
   }
+  // 加载参考素材
+  if (window._loadSeedanceRefs) window._loadSeedanceRefs(node);
 
   // 视频状态
   const hasVideo = node.video && node.video !== '';
@@ -447,6 +449,16 @@ function collectNodeEditorData() {
   node.subtitle = subtitleInput.value.trim();
   if (seedanceInput) {
     node.seedance_prompt = seedanceInput.value.trim();
+  }
+  // 保存参考素材引用
+  if (window._collectSeedanceRefs) {
+    const refs = window._collectSeedanceRefs();
+    if (Object.keys(refs).length > 0) {
+      node.seedance_refs = {};
+      for (const [slot, data] of Object.entries(refs)) {
+        node.seedance_refs[slot] = { url: data.url || '' };
+      }
+    }
   }
 
   const type = document.querySelector('input[name="nodeType"]:checked')?.value || 'autoNext';
@@ -710,7 +722,7 @@ function bindEditorEvents() {
     if (editorStory.nodes[id]) { showStatus('节点 ID 已存在', 'error'); return; }
 
     const type = document.querySelector('input[name="newNodeType"]:checked')?.value || 'autoNext';
-    const newNode = { video: '', subtitle: '', seedance_prompt: '' };
+    const newNode = { video: '', subtitle: '', seedance_prompt: '', seedance_refs: {} };
     const firstId = Object.keys(editorStory.nodes)[0] || '';
 
     if (type === 'autoNext') newNode.autoNext = firstId;
@@ -1255,7 +1267,8 @@ document.getElementById('hardRefreshBtn')?.addEventListener('click', () => {
           provider: providerSelect.value,
           mood: selectedMood,
           duration: selectedDuration,
-          custom_plot: customPlot.value.trim()
+          custom_plot: customPlot.value.trim(),
+          prompt_lang: window._getSeedanceLang ? window._getSeedanceLang() : 'zh'
         })
       });
 
@@ -2406,10 +2419,13 @@ document.getElementById('hardRefreshBtn')?.addEventListener('click', () => {
         if (opt && opt.disabled) provider = providerSelect.value;
       }
 
+      // 根据当前语言决定翻译方向
+      const promptLang = window._getSeedanceLang ? window._getSeedanceLang() : 'zh';
+      const targetLang = promptLang === 'zh' ? 'en' : 'zh';
       const resp = await fetch('/api/translate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text, provider })
+        body: JSON.stringify({ text, provider, target_lang: targetLang })
       });
 
       const result = await resp.json();
@@ -2422,13 +2438,16 @@ document.getElementById('hardRefreshBtn')?.addEventListener('click', () => {
       transDiv.innerHTML = `<span class="translate-label">❌ ${e.message}</span>`;
     } finally {
       btn.disabled = false;
-      btn.textContent = '🌐 查看中文翻译';
+      const lang = window._getSeedanceLang ? window._getSeedanceLang() : 'zh';
+      btn.innerHTML = '🌐 <span id="translateBtnText">' + (lang === 'zh' ? '查看英文翻译' : '查看中文翻译') + '</span>';
     }
   });
 
   function showTranslation(translation, srcText) {
     transDiv.dataset.srcText = srcText;
-    transDiv.innerHTML = `<span class="translate-label">🇨🇳 中文翻译</span>${escHtml(translation)}`;
+    const targetLang2 = window._getSeedanceLang ? (window._getSeedanceLang() === 'zh' ? 'en' : 'zh') : 'zh';
+    const flagLabel = targetLang2 === 'zh' ? '🇨🇳 中文翻译' : '🇬🇧 English Translation';
+    transDiv.innerHTML = `<span class="translate-label">${flagLabel}</span>${escHtml(translation)}`;
     transDiv.classList.remove('hidden');
   }
 
@@ -2438,4 +2457,170 @@ document.getElementById('hardRefreshBtn')?.addEventListener('click', () => {
     d.textContent = str;
     return d.innerHTML;
   }
+})();
+
+// ==========================================================
+// Seedance 提示词语言切换 + 参考素材管理
+// ==========================================================
+(function initSeedanceEnhancements() {
+  // ─── 语言切换 ───
+  const langToggle = document.getElementById('seedanceLangToggle');
+  const seedanceInput = document.getElementById('seedanceInput');
+  const translateBtn = document.getElementById('seedanceTranslateBtn');
+  const translateBtnText = document.getElementById('translateBtnText');
+  
+  if (!langToggle || !seedanceInput) return;
+
+  // 从 localStorage 读取偏好，默认中文
+  let currentLang = localStorage.getItem('seedance_prompt_lang') || 'zh';
+  applyLang(currentLang);
+
+  langToggle.addEventListener('click', () => {
+    currentLang = currentLang === 'zh' ? 'en' : 'zh';
+    localStorage.setItem('seedance_prompt_lang', currentLang);
+    applyLang(currentLang);
+  });
+
+  function applyLang(lang) {
+    langToggle.dataset.lang = lang;
+    // 高亮当前选项
+    langToggle.querySelectorAll('.lang-opt').forEach(opt => {
+      opt.classList.toggle('active', opt.dataset.val === lang);
+    });
+    // 更新 placeholder
+    if (lang === 'zh') {
+      seedanceInput.placeholder = '第一人称视角推门进入赛博朋克酒吧。@角色参考图 一个金发女性身穿红黑束身裙转过身来，语气温柔带着一丝害羞："指挥官……没想到你会来。" 声音：温柔的女中音，轻柔的，略带紧张的气息。';
+      if (translateBtnText) translateBtnText.textContent = '查看英文翻译';
+    } else {
+      seedanceInput.placeholder = 'First-person POV entering a cyberpunk bar. @character_ref A woman with golden hair in a red-black corset dress turns around, voice soft and shy: "Commander... I didn\'t expect you here." Voice: warm alto, gentle, slightly breathless.';
+      if (translateBtnText) translateBtnText.textContent = '查看中文翻译';
+    }
+  }
+
+  // 公开获取当前语言的函数
+  window._getSeedanceLang = () => localStorage.getItem('seedance_prompt_lang') || 'zh';
+
+  // ─── 参考素材面板 ───
+  const refsToggle = document.getElementById('seedanceRefsToggle');
+  const refsBody = document.getElementById('seedanceRefsBody');
+
+  if (refsToggle && refsBody) {
+    refsToggle.addEventListener('click', () => {
+      const hidden = refsBody.classList.toggle('hidden');
+      refsToggle.textContent = hidden ? '展开' : '收起';
+    });
+  }
+
+  // 素材槽位数据存储（per-node）
+  // 结构: { character: { file: File|null, url: '' }, scene: {...}, firstframe: {...} }
+  window._seedanceRefs = {};
+
+  // 初始化每个槽位
+  document.querySelectorAll('.ref-slot-drop').forEach(dropZone => {
+    const slot = dropZone.dataset.slot;
+    const fileInput = dropZone.querySelector('.ref-file-input');
+    const preview = dropZone.querySelector('.ref-slot-preview');
+    const placeholder = dropZone.querySelector('.ref-slot-placeholder');
+
+    // 点击触发文件选择
+    dropZone.addEventListener('click', (e) => {
+      if (e.target.closest('.ref-remove-btn')) return;
+      fileInput.click();
+    });
+
+    // 拖拽
+    dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('drag-over');
+      if (e.dataTransfer.files.length) handleRefFile(slot, e.dataTransfer.files[0]);
+    });
+
+    // 文件选择
+    fileInput.addEventListener('change', (e) => {
+      if (e.target.files.length) handleRefFile(slot, e.target.files[0]);
+      fileInput.value = ''; // reset
+    });
+  });
+
+  function handleRefFile(slot, file) {
+    if (!file || !file.type.startsWith('image/')) return;
+    
+    if (!window._seedanceRefs) window._seedanceRefs = {};
+    window._seedanceRefs[slot] = { file, url: '' };
+
+    const dropZone = document.querySelector(`.ref-slot-drop[data-slot="${slot}"]`);
+    const preview = dropZone.querySelector('.ref-slot-preview');
+    const placeholder = dropZone.querySelector('.ref-slot-placeholder');
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      preview.innerHTML = `
+        <img src="${e.target.result}" class="ref-thumb" />
+        <span class="ref-file-name">${file.name}</span>
+        <button class="ref-remove-btn" data-slot="${slot}" title="移除">✕</button>
+      `;
+      preview.classList.remove('hidden');
+      placeholder.classList.add('hidden');
+
+      // 绑定移除
+      preview.querySelector('.ref-remove-btn').addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        removeRef(slot);
+      });
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function removeRef(slot) {
+    if (window._seedanceRefs) delete window._seedanceRefs[slot];
+    const dropZone = document.querySelector(`.ref-slot-drop[data-slot="${slot}"]`);
+    const preview = dropZone.querySelector('.ref-slot-preview');
+    const placeholder = dropZone.querySelector('.ref-slot-placeholder');
+    preview.innerHTML = '';
+    preview.classList.add('hidden');
+    placeholder.classList.remove('hidden');
+  }
+
+  // 加载已有节点的参考素材（从 node.seedance_refs）
+  window._loadSeedanceRefs = function(node) {
+    // 清空所有槽位
+    ['character', 'scene', 'firstframe'].forEach(removeRef);
+    window._seedanceRefs = {};
+
+    const refs = node.seedance_refs || {};
+    for (const [slot, data] of Object.entries(refs)) {
+      if (data && data.url) {
+        window._seedanceRefs[slot] = { file: null, url: data.url };
+        const dropZone = document.querySelector(`.ref-slot-drop[data-slot="${slot}"]`);
+        if (!dropZone) continue;
+        const preview = dropZone.querySelector('.ref-slot-preview');
+        const placeholder = dropZone.querySelector('.ref-slot-placeholder');
+        preview.innerHTML = `
+          <img src="/${data.url}" class="ref-thumb" />
+          <span class="ref-file-name">${data.url.split('/').pop()}</span>
+          <button class="ref-remove-btn" data-slot="${slot}" title="移除">✕</button>
+        `;
+        preview.classList.remove('hidden');
+        placeholder.classList.add('hidden');
+        preview.querySelector('.ref-remove-btn').addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          removeRef(slot);
+        });
+      }
+    }
+  };
+
+  // 收集参考素材数据（保存时调用）
+  window._collectSeedanceRefs = function() {
+    const result = {};
+    for (const [slot, data] of Object.entries(window._seedanceRefs || {})) {
+      if (data.file || data.url) {
+        result[slot] = { file: data.file, url: data.url };
+      }
+    }
+    return result;
+  };
+
 })();
