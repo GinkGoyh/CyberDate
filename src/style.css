@@ -2602,3 +2602,492 @@ html, body {
   border-color: var(--neon-teal);
   box-shadow: 0 0 8px rgba(0, 230, 214, 0.2);
 }
+
+/* ==========================================================
+   AI 修正 & Diff 对比面板样式
+   ========================================================== */
+
+/* ─── 修正按钮区 ─── */
+.fix-button-area {
+  padding: 10px 12px;
+  border-top: 1px solid rgba(155, 89, 255, 0.15);
+  text-align: center;
+}
+.fix-button-area.hidden { display: none; }
+
+.fix-btn {
+  background: linear-gradient(135deg, #ff6b35, #f7931e) !important;
+  color: #fff !important;
+  border: none !important;
+  padding: 8px 20px !important;
+  font-size: 0.85rem !important;
+  border-radius: 6px !important;
+  cursor: pointer;
+  transition: all 0.2s;
+  width: 100%;
+}
+.fix-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 15px rgba(255, 107, 53, 0.4);
+}
+.fix-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+.fix-hint {
+  display: block;
+  color: #888;
+  font-size: 0.7rem;
+  margin-top: 4px;
+}
+
+/* ─── Diff 面板 ─── */
+.diff-panel {
+  border-top: 2px solid rgba(155, 89, 255, 0.3);
+  padding: 10px 12px;
+}
+.diff-panel.hidden { display: none; }
+
+.diff-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.diff-title {
+  font-size: 0.88rem;
+  color: #e0d0ff;
+  margin: 0;
+}
+
+.diff-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.apply-btn {
+  background: linear-gradient(135deg, #00c853, #69f0ae) !important;
+  color: #1a1a2e !important;
+  border: none !important;
+  padding: 5px 12px !important;
+  font-size: 0.75rem !important;
+  border-radius: 4px !important;
+  font-weight: 600 !important;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.apply-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 3px 12px rgba(0, 200, 83, 0.4);
+}
+
+.discard-btn {
+  background: rgba(255, 82, 82, 0.15) !important;
+  color: #ff5252 !important;
+  border: 1px solid rgba(255, 82, 82, 0.3) !important;
+  padding: 5px 12px !important;
+  font-size: 0.75rem !important;
+  border-radius: 4px !important;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.discard-btn:hover {
+  background: rgba(255, 82, 82, 0.25) !important;
+}
+
+.diff-summary {
+  font-size: 0.75rem;
+  color: #aaa;
+  margin-bottom: 8px;
+  padding: 6px 8px;
+  background: rgba(155, 89, 255, 0.05);
+  border-radius: 4px;
+}
+
+/* ─── Diff 列表 ─── */
+.diff-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.diff-item {
+  background: rgba(20, 20, 35, 0.6);
+  border: 1px solid rgba(155, 89, 255, 0.15);
+  border-radius: 6px;
+  padding: 8px 10px;
+  transition: border-color 0.2s;
+}
+.diff-item:hover {
+  border-color: rgba(155, 89, 255, 0.35);
+}
+
+.diff-item-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  flex-wrap: wrap;
+}
+
+.diff-badge {
+  font-size: 0.65rem;
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-weight: 600;
+}
+.diff-badge.node-badge {
+  background: rgba(100, 181, 246, 0.2);
+  color: #64b5f6;
+}
+.diff-badge.field-badge {
+  background: rgba(155, 89, 255, 0.2);
+  color: #bb86fc;
+}
+.diff-badge.severity-error {
+  background: rgba(255, 82, 82, 0.2);
+  color: #ff5252;
+}
+.diff-badge.severity-warning {
+  background: rgba(255, 171, 64, 0.2);
+  color: #ffab40;
+}
+.diff-badge.severity-info {
+  background: rgba(105, 240, 174, 0.2);
+  color: #69f0ae;
+}
+
+.diff-reason {
+  font-size: 0.7rem;
+  color: #999;
+  margin-bottom: 6px;
+  font-style: italic;
+}
+
+.diff-content {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.diff-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 0.72rem;
+  line-height: 1.4;
+}
+
+.diff-label {
+  flex-shrink: 0;
+  width: 28px;
+  font-weight: 700;
+  padding: 2px 0;
+}
+.diff-label.original { color: #ff5252; }
+.diff-label.fixed { color: #69f0ae; }
+
+.diff-text {
+  flex: 1;
+  padding: 4px 8px;
+  border-radius: 4px;
+  word-break: break-word;
+  white-space: pre-wrap;
+}
+.diff-text.original-text {
+  background: rgba(255, 82, 82, 0.08);
+  border-left: 2px solid rgba(255, 82, 82, 0.4);
+  color: #f8a0a0;
+  text-decoration: line-through;
+  text-decoration-color: rgba(255, 82, 82, 0.4);
+}
+.diff-text.fixed-text {
+  background: rgba(105, 240, 174, 0.08);
+  border-left: 2px solid rgba(105, 240, 174, 0.4);
+  color: #a8f0c8;
+}
+
+.diff-item-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.diff-accept-btn, .diff-reject-btn {
+  font-size: 0.68rem;
+  padding: 3px 10px;
+  border-radius: 3px;
+  cursor: pointer;
+  border: none;
+  transition: all 0.15s;
+}
+.diff-accept-btn {
+  background: rgba(105, 240, 174, 0.15);
+  color: #69f0ae;
+}
+.diff-accept-btn:hover {
+  background: rgba(105, 240, 174, 0.3);
+}
+.diff-reject-btn {
+  background: rgba(255, 82, 82, 0.1);
+  color: #ff8a80;
+}
+.diff-reject-btn:hover {
+  background: rgba(255, 82, 82, 0.2);
+}
+
+.diff-item.accepted {
+  border-color: rgba(105, 240, 174, 0.4);
+  opacity: 0.7;
+}
+.diff-item.rejected {
+  border-color: rgba(255, 82, 82, 0.3);
+  opacity: 0.4;
+}
+.diff-item.accepted .diff-item-actions,
+.diff-item.rejected .diff-item-actions {
+  display: none;
+}
+.diff-item-status {
+  font-size: 0.68rem;
+  text-align: right;
+  margin-top: 4px;
+}
+.diff-item.accepted .diff-item-status { color: #69f0ae; }
+.diff-item.rejected .diff-item-status { color: #ff8a80; }
+
+/* ==========================================================
+   AI 生成 — 一致性检查选项样式
+   ========================================================== */
+
+/* 复选框 */
+.ai-checkbox {
+  accent-color: #9b59ff;
+  width: 16px;
+  height: 16px;
+  vertical-align: middle;
+  margin-right: 6px;
+  cursor: pointer;
+}
+
+.ai-field > label.ai-label:has(.ai-checkbox) {
+  cursor: pointer;
+  user-select: none;
+  display: flex;
+  align-items: center;
+  font-size: 0.88rem;
+}
+
+/* 检查选项展开区 */
+.ai-check-options {
+  margin-top: 8px;
+  padding: 10px 12px;
+  background: rgba(155, 89, 255, 0.05);
+  border: 1px solid rgba(155, 89, 255, 0.15);
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  animation: fadeSlideDown 0.2s ease;
+}
+.ai-check-options.hidden { display: none; }
+
+@keyframes fadeSlideDown {
+  from { opacity: 0; transform: translateY(-6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.ai-check-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ai-check-label {
+  flex-shrink: 0;
+  width: 70px;
+  font-size: 0.78rem;
+  color: #aaa;
+}
+
+.ai-check-select {
+  flex: 1;
+  font-size: 0.8rem !important;
+  padding: 4px 8px !important;
+}
+
+/* 轮数按钮 */
+.ai-rounds-grid {
+  display: flex;
+  gap: 6px;
+}
+
+.ai-round-btn {
+  background: rgba(155, 89, 255, 0.08);
+  border: 1px solid rgba(155, 89, 255, 0.2);
+  color: #ccc;
+  padding: 4px 14px;
+  border-radius: 4px;
+  font-size: 0.78rem;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.ai-round-btn:hover {
+  background: rgba(155, 89, 255, 0.15);
+}
+.ai-round-btn.active {
+  background: rgba(155, 89, 255, 0.25);
+  border-color: #9b59ff;
+  color: #e0d0ff;
+  font-weight: 600;
+}
+
+/* 自动修正 toggle */
+.ai-toggle-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  color: #bbb;
+  cursor: pointer;
+}
+.ai-toggle-label input[type="checkbox"] {
+  accent-color: #69f0ae;
+  width: 14px;
+  height: 14px;
+}
+
+/* 耗时提示 */
+.ai-check-time-hint {
+  font-size: 0.72rem;
+  color: #888;
+  padding: 4px 0 0;
+  border-top: 1px solid rgba(155, 89, 255, 0.08);
+}
+
+/* 检查进度条（在预览区内） */
+.ai-check-progress {
+  padding: 10px 14px;
+  background: rgba(155, 89, 255, 0.06);
+  border-radius: 6px;
+  margin-top: 8px;
+}
+.ai-check-progress-title {
+  font-size: 0.82rem;
+  color: #e0d0ff;
+  margin-bottom: 6px;
+}
+.ai-check-progress-bar {
+  height: 4px;
+  background: rgba(155, 89, 255, 0.15);
+  border-radius: 2px;
+  overflow: hidden;
+  margin-bottom: 6px;
+}
+.ai-check-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #9b59ff, #69f0ae);
+  border-radius: 2px;
+  transition: width 0.5s ease;
+}
+.ai-check-progress-text {
+  font-size: 0.72rem;
+  color: #999;
+}
+.ai-check-progress-log {
+  font-size: 0.7rem;
+  color: #777;
+  margin-top: 4px;
+  max-height: 80px;
+  overflow-y: auto;
+  line-height: 1.5;
+}
+.ai-check-progress-log .log-item {
+  padding: 1px 0;
+}
+.ai-check-progress-log .log-ok { color: #69f0ae; }
+.ai-check-progress-log .log-warn { color: #ffab40; }
+.ai-check-progress-log .log-err { color: #ff5252; }
+
+/* ==========================================================
+   Seedance 提示词字段样式
+   ========================================================== */
+
+.field-hint {
+  color: #888;
+  font-weight: 400;
+  font-size: 0.7rem;
+}
+
+/* 提示词 textarea */
+.seedance-textarea {
+  font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+  font-size: 0.78rem;
+  color: #a8e6cf;
+  background: rgba(105, 240, 174, 0.04);
+  border-color: rgba(105, 240, 174, 0.2);
+  line-height: 1.5;
+}
+.seedance-textarea:focus {
+  border-color: rgba(105, 240, 174, 0.5);
+  box-shadow: 0 0 0 2px rgba(105, 240, 174, 0.1);
+}
+.seedance-textarea::placeholder {
+  color: rgba(105, 240, 174, 0.3);
+}
+
+/* 翻译行 */
+.seedance-translate-row {
+  margin-top: 4px;
+}
+
+.translate-btn {
+  background: rgba(100, 181, 246, 0.1) !important;
+  color: #64b5f6 !important;
+  border: 1px solid rgba(100, 181, 246, 0.2) !important;
+  padding: 3px 10px !important;
+  font-size: 0.72rem !important;
+  border-radius: 4px !important;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.translate-btn:hover {
+  background: rgba(100, 181, 246, 0.2) !important;
+}
+.translate-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* 翻译结果 */
+.seedance-translation {
+  margin-top: 6px;
+  padding: 8px 10px;
+  background: rgba(100, 181, 246, 0.06);
+  border: 1px solid rgba(100, 181, 246, 0.15);
+  border-radius: 5px;
+  font-size: 0.75rem;
+  color: #b0d4f1;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+.seedance-translation.hidden { display: none; }
+
+.seedance-translation .translate-label {
+  display: block;
+  font-size: 0.68rem;
+  color: #888;
+  margin-bottom: 3px;
+}
+
+/* 流程树节点 — Seedance 提示词指示 */
+.flow-node-seedance-icon {
+  font-size: 0.65rem;
+  opacity: 0.7;
+  margin-left: 2px;
+}

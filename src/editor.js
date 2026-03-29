@@ -42,6 +42,9 @@ const videoFileInput   = document.getElementById('videoFileInput');
 const previewVideo     = document.getElementById('previewVideo');
 const videoPlaceholderTip = document.getElementById('videoPlaceholderTip');
 const subtitleInput    = document.getElementById('subtitleInput');
+const seedanceInput    = document.getElementById('seedanceInput');
+const seedanceTransBtn = document.getElementById('seedanceTranslateBtn');
+const seedanceTransDiv = document.getElementById('seedanceTranslation');
 const autoNextField    = document.getElementById('autoNextField');
 const autoNextSelect   = document.getElementById('autoNextSelect');
 const choicesField     = document.getElementById('choicesField');
@@ -150,6 +153,8 @@ function renderFlowTree() {
     const videoIcon = hasVideo ? '🎬' : '📹';
     const videoClass = hasVideo ? 'has-video' : 'no-video';
     const subtitlePreview = (node.subtitle || '').slice(0, 40) + ((node.subtitle || '').length > 40 ? '…' : '');
+    const hasSeedance = node.seedance_prompt && node.seedance_prompt.trim().length > 0;
+    const seedanceIcon = hasSeedance ? '<span class="flow-node-seedance-icon" title="已有 Seedance 提示词">✏️</span>' : '';
 
     let typeTag = '';
     if (node.isEnding) typeTag = '<span class="node-tag ending-tag">结局</span>';
@@ -166,6 +171,7 @@ function renderFlowTree() {
         <div class="flow-node-top">
           <span class="flow-node-id">${nodeId}</span>
           <span class="flow-node-video-icon">${videoIcon}</span>
+          ${seedanceIcon}
           ${typeTag}
         </div>
         <div class="flow-node-subtitle">${subtitlePreview || '（无字幕）'}</div>
@@ -305,6 +311,13 @@ function openNodeEditor(nodeId) {
 
   nodeEditorTitle.textContent = `编辑：${nodeId}`;
   subtitleInput.value = node.subtitle || '';
+  if (seedanceInput) {
+    seedanceInput.value = node.seedance_prompt || '';
+  }
+  if (seedanceTransDiv) {
+    seedanceTransDiv.classList.add('hidden');
+    seedanceTransDiv.innerHTML = '';
+  }
 
   // 视频状态
   const hasVideo = node.video && node.video !== '';
@@ -432,6 +445,9 @@ function setBranchMode(mode) {
 function collectNodeEditorData() {
   const node = editorStory.nodes[selectedNodeId];
   node.subtitle = subtitleInput.value.trim();
+  if (seedanceInput) {
+    node.seedance_prompt = seedanceInput.value.trim();
+  }
 
   const type = document.querySelector('input[name="nodeType"]:checked')?.value || 'autoNext';
 
@@ -694,7 +710,7 @@ function bindEditorEvents() {
     if (editorStory.nodes[id]) { showStatus('节点 ID 已存在', 'error'); return; }
 
     const type = document.querySelector('input[name="newNodeType"]:checked')?.value || 'autoNext';
-    const newNode = { video: '', subtitle: '' };
+    const newNode = { video: '', subtitle: '', seedance_prompt: '' };
     const firstId = Object.keys(editorStory.nodes)[0] || '';
 
     if (type === 'autoNext') newNode.autoNext = firstId;
@@ -1022,6 +1038,63 @@ document.getElementById('hardRefreshBtn')?.addEventListener('click', () => {
   let generatedVersions = []; // { story, provider, node_count, error? }
   let activeVersionIdx = 0;
 
+  // ─── 一致性检查选项 ───
+  const aiAutoCheck     = document.getElementById('aiAutoCheck');
+  const aiCheckOptions  = document.getElementById('aiCheckOptions');
+  const aiCheckProvider = document.getElementById('aiCheckProvider');
+  const aiAutoFix       = document.getElementById('aiAutoFix');
+  const aiTimeEstimate  = document.getElementById('aiTimeEstimate');
+  let selectedRounds = 1;
+
+  // 勾选框展开/收起
+  if (aiAutoCheck) {
+    aiAutoCheck.addEventListener('change', () => {
+      aiCheckOptions.classList.toggle('hidden', !aiAutoCheck.checked);
+      if (aiAutoCheck.checked) {
+        // 填充 provider 下拉
+        populateCheckProviders();
+        updateTimeEstimate();
+      }
+    });
+  }
+
+  // 轮数按钮
+  document.querySelectorAll('.ai-round-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.ai-round-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      selectedRounds = parseInt(btn.dataset.rounds);
+      updateTimeEstimate();
+    });
+  });
+
+  function populateCheckProviders() {
+    if (!aiCheckProvider) return;
+    fetch('/api/ai-providers').then(r => r.json()).then(data => {
+      if (!data.providers) return;
+      aiCheckProvider.innerHTML = '<option value="_same">同生成模型</option>';
+      data.providers.forEach(p => {
+        if (p.available) {
+          const opt = document.createElement('option');
+          opt.value = p.id;
+          opt.textContent = `${p.name} (${p.model})`;
+          aiCheckProvider.appendChild(opt);
+        }
+      });
+    }).catch(() => {});
+  }
+
+  function updateTimeEstimate() {
+    if (!aiTimeEstimate) return;
+    const rounds = selectedRounds;
+    const autoFix = aiAutoFix ? aiAutoFix.checked : true;
+    const perRound = autoFix ? 50 : 30; // 秒
+    const lo = Math.round(rounds * perRound * 0.6);
+    const hi = Math.round(rounds * perRound * 1.4);
+    aiTimeEstimate.textContent = `⏱ 预计额外耗时：约 ${lo}-${hi} 秒（${rounds} 轮${autoFix ? ' + 自动修正' : ''}）`;
+  }
+  if (aiAutoFix) aiAutoFix.addEventListener('change', updateTimeEstimate);
+
   // --- 打开对话框 ---
   aiBtn.addEventListener('click', async () => {
     const charId = getSelectedCharacterId();
@@ -1281,7 +1354,7 @@ document.getElementById('hardRefreshBtn')?.addEventListener('click', () => {
     return d.innerHTML;
   }
 
-  // --- 采用按钮 ---
+  // --- 采用按钮（含可选自动检查+修正） ---
   applyBtn.addEventListener('click', async () => {
     const v = generatedVersions[activeVersionIdx];
     if (!v || v.error) {
@@ -1289,9 +1362,122 @@ document.getElementById('hardRefreshBtn')?.addEventListener('click', () => {
       return;
     }
 
-    const story = v.story;
+    let story = JSON.parse(JSON.stringify(v.story)); // 深拷贝
+    const charId = getSelectedCharacterId();
 
-    // 检查是否需要覆盖
+    // ─── 如果勾选了自动检查 ───
+    const doCheck = aiAutoCheck && aiAutoCheck.checked;
+    if (doCheck && charId) {
+      const rounds = selectedRounds;
+      const doFix = aiAutoFix ? aiAutoFix.checked : true;
+      const checkProv = (aiCheckProvider && aiCheckProvider.value !== '_same')
+        ? aiCheckProvider.value
+        : providerSelect.value;
+
+      // 禁用按钮
+      applyBtn.disabled = true;
+      applyBtn.textContent = '⏳ 检查中...';
+
+      // 创建进度区
+      let progressDiv = previewSection.querySelector('.ai-check-progress');
+      if (!progressDiv) {
+        progressDiv = document.createElement('div');
+        progressDiv.className = 'ai-check-progress';
+        previewSection.appendChild(progressDiv);
+      }
+
+      let logEntries = [];
+      function updateProgress(round, totalRounds, step, text, cls) {
+        const pct = Math.round(((round - 1) / totalRounds + (step / 3) / totalRounds) * 100);
+        logEntries.push({ text, cls });
+        progressDiv.innerHTML = `
+          <div class="ai-check-progress-title">🔍 一致性检查 — 第 ${round}/${totalRounds} 轮</div>
+          <div class="ai-check-progress-bar"><div class="ai-check-progress-fill" style="width:${pct}%"></div></div>
+          <div class="ai-check-progress-text">${text}</div>
+          <div class="ai-check-progress-log">${logEntries.map(e => '<div class="log-item ' + (e.cls||'') + '">' + escHtml(e.text) + '</div>').join('')}</div>
+        `;
+      }
+
+      try {
+        for (let round = 1; round <= rounds; round++) {
+          // Step 1: 检查
+          updateProgress(round, rounds, 1, '正在进行一致性检查...', '');
+          const checkResp = await fetch('/api/consistency-check', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              character_id: charId,
+              provider: checkProv,
+              story: story,
+              mode: 'text'
+            })
+          });
+          const checkResult = await checkResp.json();
+          if (!checkResult.success) throw new Error(checkResult.error || '检查失败');
+
+          const report = checkResult.report;
+          const score = report.overall_score || 0;
+          const errors = (report.issues || []).filter(i => i.severity === 'error').length;
+          const warnings = (report.issues || []).filter(i => i.severity === 'warning').length;
+
+          updateProgress(round, rounds, 2,
+            `评分 ${score}/100 · ${errors} 错误 · ${warnings} 警告`,
+            score >= 80 ? 'log-ok' : score >= 60 ? 'log-warn' : 'log-err'
+          );
+
+          // 如果评分 >= 90 且无 error，视为通过
+          if (score >= 90 && errors === 0) {
+            updateProgress(round, rounds, 3, `✅ 第 ${round} 轮通过，评分 ${score}`, 'log-ok');
+            break;
+          }
+
+          // Step 2: 修正（如果勾选了自动修正）
+          if (doFix && (errors > 0 || warnings > 0)) {
+            updateProgress(round, rounds, 2.5, '正在 AI 自动修正...', '');
+            const fixResp = await fetch('/api/fix-story', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                character_id: charId,
+                provider: checkProv,
+                story: story,
+                report: report
+              })
+            });
+            const fixResult = await fixResp.json();
+            if (fixResult.success && fixResult.fixed_story) {
+              story = fixResult.fixed_story;
+              const changeCount = (fixResult.changes || []).length;
+              updateProgress(round, rounds, 3, `🔧 已修正 ${changeCount} 处`, 'log-ok');
+              // 更新预览中的版本数据
+              v.story = story;
+              v.node_count = Object.keys(story.nodes || {}).length;
+              renderPreviewContent(activeVersionIdx);
+            } else {
+              updateProgress(round, rounds, 3, `⚠️ 修正失败: ${fixResult.error || '未知'}`, 'log-warn');
+            }
+          } else {
+            updateProgress(round, rounds, 3,
+              doFix ? `第 ${round} 轮完成，无需修正` : `第 ${round} 轮检查完成`,
+              'log-ok'
+            );
+          }
+        }
+
+        updateProgress(rounds, rounds, 3, '✅ 检查流程完成', 'log-ok');
+      } catch (e) {
+        logEntries.push({ text: '❌ ' + e.message, cls: 'log-err' });
+        progressDiv.querySelector('.ai-check-progress-text').textContent = '❌ 检查流程中断: ' + e.message;
+      }
+
+      applyBtn.disabled = false;
+      applyBtn.textContent = '✅ 采用此版本';
+
+      // 等待用户看完结果
+      await new Promise(r => setTimeout(r, 1500));
+    }
+
+    // ─── 备份 & 应用 ───
     const hasExisting = editorStory && Object.keys(editorStory.nodes || {}).length > 0;
     if (hasExisting) {
       try {
@@ -1311,16 +1497,18 @@ document.getElementById('hardRefreshBtn')?.addEventListener('click', () => {
       if (!ok) return;
     }
 
-    // 应用
+    // 应用（可能经过检查修正后的版本）
     editorStory = story;
     localStorage.setItem(STORAGE_KEY, JSON.stringify(story));
     renderFlowTree();
-    showStatus(`AI 剧情已加载：${v.node_count} 个节点（版本${activeVersionIdx + 1}）`, 'success');
+
+    const checkNote = doCheck ? '（已通过一致性检查）' : '';
+    showStatus(`AI 剧情已加载：${Object.keys(story.nodes||{}).length} 个节点（版本${activeVersionIdx + 1}）${checkNote}`, 'success');
 
     // 关闭对话框
     aiDialog.classList.add('hidden');
 
-    // 打开一致性检查面板
+    // 打开一致性检查面板（方便手动复查）
     setTimeout(() => {
       const aside = document.getElementById('consistencyAside');
       if (aside && !aside.classList.contains('open')) {
@@ -1751,6 +1939,9 @@ document.getElementById('hardRefreshBtn')?.addEventListener('click', () => {
     const frameCount = getFrameCount();
     const frameSampling = (document.getElementById('frameSampling') || {}).value || 'even';
 
+    // 隐藏上一次的修正面板
+    if (window._storyFixerHide) window._storyFixerHide();
+
     // 显示 loading
     const resultsDiv = document.getElementById('consistencyResults');
     const issuesDiv = document.getElementById('consistencyIssues');
@@ -1902,6 +2093,11 @@ document.getElementById('hardRefreshBtn')?.addEventListener('click', () => {
     } else {
       passedDiv.innerHTML = '';
     }
+
+    // 通知修正模块显示按钮
+    if (window._storyFixerShowButton) {
+      window._storyFixerShowButton(report);
+    }
   }
 
   function escapeHtml(str) {
@@ -1909,5 +2105,337 @@ document.getElementById('hardRefreshBtn')?.addEventListener('click', () => {
     var div = document.createElement('div');
     div.textContent = str;
     return div.innerHTML;
+  }
+})();
+
+// ==========================================================
+// AI 剧本自动修正 & Diff 对比模块
+// ==========================================================
+(function initStoryFixer() {
+  const fixBtnArea    = document.getElementById('fixButtonArea');
+  const autoFixBtn    = document.getElementById('autoFixBtn');
+  const diffPanel     = document.getElementById('diffPanel');
+  const diffSummary   = document.getElementById('diffSummary');
+  const diffList      = document.getElementById('diffList');
+  const applyAllBtn   = document.getElementById('applyAllFixes');
+  const discardBtn    = document.getElementById('discardFixes');
+
+  if (!fixBtnArea || !autoFixBtn) return;
+
+  // 缓存当前检查结果和修正结果
+  let lastReport = null;
+  let lastFixResult = null;  // { fixed_story, changes }
+
+  // ─── 暴露接口给一致性检查模块，当检查完成时调用 ───
+  window._storyFixerShowButton = function(report) {
+    lastReport = report;
+    lastFixResult = null;
+    diffPanel.classList.add('hidden');
+    diffList.innerHTML = '';
+
+    // 只有当存在 error 或 warning 时才显示修正按钮
+    const issues = report.issues || [];
+    const hasFixable = issues.some(i => i.severity === 'error' || i.severity === 'warning');
+    if (hasFixable) {
+      fixBtnArea.classList.remove('hidden');
+    } else {
+      fixBtnArea.classList.add('hidden');
+    }
+  };
+
+  window._storyFixerHide = function() {
+    fixBtnArea.classList.add('hidden');
+    diffPanel.classList.add('hidden');
+    lastReport = null;
+    lastFixResult = null;
+  };
+
+  // ─── AI 自动修正 ───
+  autoFixBtn.addEventListener('click', async () => {
+    if (!lastReport || !editorStory) return;
+
+    const characterId = getSelectedCharacterId();
+    if (!characterId) {
+      alert('请先选择一个角色');
+      return;
+    }
+
+    // 获取一致性检查使用的 provider
+    const providerSelect = document.getElementById('consistencyProvider');
+    const provider = providerSelect ? providerSelect.value : 'claude';
+
+    autoFixBtn.disabled = true;
+    autoFixBtn.textContent = '⏳ AI 修正中...';
+
+    try {
+      const resp = await fetch('/api/fix-story', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          character_id: characterId,
+          provider: provider,
+          story: editorStory,
+          report: lastReport
+        })
+      });
+
+      const result = await resp.json();
+      if (!result.success) throw new Error(result.error || '修正失败');
+
+      lastFixResult = {
+        fixed_story: result.fixed_story,
+        changes: result.changes || []
+      };
+
+      renderDiffPanel(lastFixResult);
+
+    } catch (e) {
+      alert('AI 修正失败：' + e.message);
+    } finally {
+      autoFixBtn.disabled = false;
+      autoFixBtn.textContent = '🔧 AI 自动修正';
+    }
+  });
+
+  // ─── 渲染 Diff 对比面板 ───
+  function renderDiffPanel(fixResult) {
+    const changes = fixResult.changes || [];
+    if (changes.length === 0) {
+      diffSummary.textContent = 'AI 认为当前剧本无需修改。';
+      diffList.innerHTML = '';
+      diffPanel.classList.remove('hidden');
+      return;
+    }
+
+    // 统计
+    const errorCount = changes.filter(c => c.severity === 'error').length;
+    const warnCount  = changes.filter(c => c.severity === 'warning').length;
+    const infoCount  = changes.filter(c => c.severity === 'info').length;
+    diffSummary.innerHTML = `共 <strong>${changes.length}</strong> 处修改` +
+      (errorCount ? ` · <span style="color:#ff5252">错误修正 ${errorCount}</span>` : '') +
+      (warnCount  ? ` · <span style="color:#ffab40">警告修正 ${warnCount}</span>` : '') +
+      (infoCount  ? ` · <span style="color:#69f0ae">建议优化 ${infoCount}</span>` : '') +
+      ` — 可逐项接受/拒绝，或全部应用`;
+
+    diffList.innerHTML = changes.map((change, idx) => {
+      const sevLabel = { error: 'ERROR', warning: 'WARNING', info: 'INFO' }[change.severity] || 'INFO';
+      return `
+        <div class="diff-item" data-idx="${idx}">
+          <div class="diff-item-header">
+            <span class="diff-badge node-badge">${_esc(change.node_id || '—')}</span>
+            <span class="diff-badge field-badge">${_esc(change.field || '—')}</span>
+            <span class="diff-badge severity-${change.severity || 'info'}">${sevLabel}</span>
+          </div>
+          <div class="diff-reason">${_esc(change.reason || '')}</div>
+          <div class="diff-content">
+            <div class="diff-row">
+              <span class="diff-label original">旧</span>
+              <span class="diff-text original-text">${_esc(change.original || '（空）')}</span>
+            </div>
+            <div class="diff-row">
+              <span class="diff-label fixed">新</span>
+              <span class="diff-text fixed-text">${_esc(change.fixed || '（空）')}</span>
+            </div>
+          </div>
+          <div class="diff-item-actions">
+            <button class="diff-accept-btn" data-idx="${idx}">✅ 接受</button>
+            <button class="diff-reject-btn" data-idx="${idx}">❌ 拒绝</button>
+          </div>
+          <div class="diff-item-status"></div>
+        </div>
+      `;
+    }).join('');
+
+    diffPanel.classList.remove('hidden');
+
+    // 绑定逐项按钮
+    diffList.querySelectorAll('.diff-accept-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const idx = parseInt(btn.dataset.idx);
+        const item = diffList.querySelector(`.diff-item[data-idx="${idx}"]`);
+        item.classList.remove('rejected');
+        item.classList.add('accepted');
+        item.querySelector('.diff-item-status').textContent = '✅ 已接受';
+      });
+    });
+    diffList.querySelectorAll('.diff-reject-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const idx = parseInt(btn.dataset.idx);
+        const item = diffList.querySelector(`.diff-item[data-idx="${idx}"]`);
+        item.classList.remove('accepted');
+        item.classList.add('rejected');
+        item.querySelector('.diff-item-status').textContent = '❌ 已拒绝';
+      });
+    });
+  }
+
+  // ─── 全部应用 ───
+  applyAllBtn.addEventListener('click', () => {
+    if (!lastFixResult || !lastFixResult.changes) return;
+
+    const changes = lastFixResult.changes;
+    let appliedCount = 0;
+
+    changes.forEach((change, idx) => {
+      const item = diffList.querySelector(`.diff-item[data-idx="${idx}"]`);
+      // 跳过已明确拒绝的
+      if (item && item.classList.contains('rejected')) return;
+
+      // 应用修改到 editorStory
+      const applied = applyChange(change);
+      if (applied) {
+        appliedCount++;
+        if (item) {
+          item.classList.add('accepted');
+          item.querySelector('.diff-item-status').textContent = '✅ 已应用';
+        }
+      }
+    });
+
+    // 刷新流程树
+    renderFlowTree();
+
+    // 标记为已修改
+    showStatus(`已应用 ${appliedCount} 处修正，记得保存！`, 'success');
+
+    // 更新按钮
+    applyAllBtn.textContent = `✅ 已应用 ${appliedCount} 处`;
+    applyAllBtn.disabled = true;
+    setTimeout(() => {
+      applyAllBtn.textContent = '✅ 全部应用';
+      applyAllBtn.disabled = false;
+    }, 3000);
+  });
+
+  // ─── 放弃修正 ───
+  discardBtn.addEventListener('click', () => {
+    if (!confirm('确定放弃所有修正吗？')) return;
+    diffPanel.classList.add('hidden');
+    diffList.innerHTML = '';
+    lastFixResult = null;
+    showStatus('已放弃修正', 'info');
+  });
+
+  // ─── 应用单条修改 ───
+  function applyChange(change) {
+    if (!editorStory || !editorStory.nodes) return false;
+
+    const nodeId = change.node_id;
+    const field = change.field;
+    const fixedVal = change.fixed;
+
+    if (!nodeId || !editorStory.nodes[nodeId]) return false;
+
+    const node = editorStory.nodes[nodeId];
+
+    // 处理 choices[N].text 格式
+    const choiceMatch = field.match(/^choices\[(\d+)\]\.text$/);
+    if (choiceMatch) {
+      const choiceIdx = parseInt(choiceMatch[1]);
+      if (node.choices && node.choices[choiceIdx]) {
+        node.choices[choiceIdx].text = fixedVal;
+        return true;
+      }
+      return false;
+    }
+
+    // 普通字段
+    if (field in node || ['subtitle', 'seedance_prompt', 'endingTitle', 'endingScore'].includes(field)) {
+      node[field] = fixedVal;
+      return true;
+    }
+
+    return false;
+  }
+
+  // ─── 工具函数 ───
+  function _esc(str) {
+    if (!str) return '';
+    var div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+})();
+
+// ==========================================================
+// Seedance 提示词翻译模块
+// ==========================================================
+(function initSeedanceTranslator() {
+  const input    = document.getElementById('seedanceInput');
+  const btn      = document.getElementById('seedanceTranslateBtn');
+  const transDiv = document.getElementById('seedanceTranslation');
+
+  if (!btn || !input || !transDiv) return;
+
+  // 翻译缓存（避免重复调 API）
+  const cache = {};
+
+  btn.addEventListener('click', async () => {
+    const text = input.value.trim();
+    if (!text) {
+      transDiv.innerHTML = '<span class="translate-label">📝 请先输入英文提示词</span>';
+      transDiv.classList.remove('hidden');
+      return;
+    }
+
+    // 如果已展开且内容未变，切换折叠
+    if (!transDiv.classList.contains('hidden') && transDiv.dataset.srcText === text) {
+      transDiv.classList.add('hidden');
+      return;
+    }
+
+    // 检查缓存
+    if (cache[text]) {
+      showTranslation(cache[text], text);
+      return;
+    }
+
+    // 调用翻译 API
+    btn.disabled = true;
+    btn.textContent = '⏳ 翻译中...';
+    transDiv.innerHTML = '<span class="translate-label">🔄 正在翻译...</span>';
+    transDiv.classList.remove('hidden');
+
+    try {
+      // 优先用 gemini，快且便宜
+      const providerSelect = document.getElementById('aiProviderSelect') || document.getElementById('consistencyProvider');
+      let provider = 'gemini';
+      if (providerSelect) {
+        // 检查 gemini 是否可用
+        const opt = providerSelect.querySelector('option[value="gemini"]');
+        if (opt && opt.disabled) provider = providerSelect.value;
+      }
+
+      const resp = await fetch('/api/translate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text, provider })
+      });
+
+      const result = await resp.json();
+      if (!result.success) throw new Error(result.error || '翻译失败');
+
+      cache[text] = result.translation;
+      showTranslation(result.translation, text);
+
+    } catch (e) {
+      transDiv.innerHTML = `<span class="translate-label">❌ ${e.message}</span>`;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '🌐 查看中文翻译';
+    }
+  });
+
+  function showTranslation(translation, srcText) {
+    transDiv.dataset.srcText = srcText;
+    transDiv.innerHTML = `<span class="translate-label">🇨🇳 中文翻译</span>${escHtml(translation)}`;
+    transDiv.classList.remove('hidden');
+  }
+
+  function escHtml(str) {
+    if (!str) return '';
+    const d = document.createElement('div');
+    d.textContent = str;
+    return d.innerHTML;
   }
 })();

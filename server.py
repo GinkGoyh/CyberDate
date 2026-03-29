@@ -221,6 +221,10 @@ class CyberDateHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_generate_story()
         elif path == '/api/consistency-check':
             self.handle_consistency_check()
+        elif path == '/api/fix-story':
+            self.handle_fix_story()
+        elif path == '/api/translate':
+            self.handle_translate()
         else:
             self.send_json(404, {'error': '接口不存在'})
 
@@ -533,6 +537,7 @@ class CyberDateHandler(http.server.SimpleHTTPRequestHandler):
             ref_images = []
             # 保留已有的参考图（编辑时不上传新图则保留旧图）
             existing_path = os.path.join(CHARACTERS_DIR, f'{char_id}.json')
+            existing_data = None
             if os.path.exists(existing_path):
                 with open(existing_path, 'r', encoding='utf-8') as ef:
                     existing_data = json.load(ef)
@@ -551,19 +556,43 @@ class CyberDateHandler(http.server.SimpleHTTPRequestHandler):
                         wf.write(file_data)
                     ref_images.append(f'characters/assets/{asset_name}')
 
-            # 加载模板
+            # 加载模板（编辑时保留已有的 AI 分析结果）
             template_path = os.path.join(CHARACTERS_DIR, '_template.json')
-            if os.path.exists(template_path):
+            if existing_data:
+                char_data = existing_data
+            elif os.path.exists(template_path):
                 with open(template_path, 'r', encoding='utf-8') as f:
                     char_data = json.load(f)
             else:
-                char_data = {"features": {}, "immutable": []}
+                char_data = {"features": {}, "immutable": [], "voice": {}}
 
             char_data['id'] = char_id
             char_data['name'] = char_name
             char_data['reference_images'] = ref_images
             char_data['personality'] = personality
             char_data['background'] = background
+
+            # 语音特征 — 从表单字段中读取，或保留已有值
+            voice_tone = fields.get('voice_tone', '').strip()
+            voice_pitch = fields.get('voice_pitch', '').strip()
+            voice_speed = fields.get('voice_speed', '').strip()
+            voice_emotion = fields.get('voice_emotion', '').strip()
+            voice_accent = fields.get('voice_accent', '').strip()
+            voice_habit = fields.get('voice_habit', '').strip()
+            
+            # 如果任何语音字段有值，就更新 voice 对象
+            if any([voice_tone, voice_pitch, voice_speed, voice_emotion, voice_accent, voice_habit]):
+                char_data['voice'] = {
+                    'tone': voice_tone,
+                    'pitch': voice_pitch,
+                    'speed': voice_speed,
+                    'emotion_style': voice_emotion,
+                    'accent': voice_accent,
+                    'speech_habit': voice_habit
+                }
+            elif 'voice' not in char_data:
+                # 模板中已有 voice 字段，保持即可
+                pass
 
             # 保存 JSON
             output_path = os.path.join(CHARACTERS_DIR, f'{char_id}.json')
@@ -786,11 +815,6 @@ class CyberDateHandler(http.server.SimpleHTTPRequestHandler):
             mode = data.get('mode', 'text')
             frames = data.get('frames', [])
 
-            import importlib
-            import ai_providers
-            import consistency_checker
-            importlib.reload(ai_providers)
-            importlib.reload(consistency_checker)
             from ai_providers import get_provider
             from consistency_checker import check_consistency
 
@@ -813,6 +837,92 @@ class CyberDateHandler(http.server.SimpleHTTPRequestHandler):
             self.send_json(500, {'success': False, 'error': f'AI 返回的检查报告格式异常，请重试。详情: {str(e)[:200]}'})
         except Exception as e:
             self.send_json(500, {'error': f'一致性检查失败: {str(e)}'})
+
+
+    # ----------------------------------------------------------
+    # POST /api/fix-story — AI 自动修正剧本
+    # ----------------------------------------------------------
+    def handle_fix_story(self):
+        try:
+            content_length = int(self.headers.get('Content-Length', 0))
+            body = self.rfile.read(content_length)
+            data = json.loads(body.decode('utf-8'))
+
+            character_id = data.get('character_id', '')
+            provider_id = data.get('provider', 'claude')
+            story = data.get('story', None)
+            report = data.get('report', None)
+
+            if not character_id:
+                self.send_json(400, {'error': '请指定角色 ID'})
+                return
+            if not story or not story.get('nodes'):
+                self.send_json(400, {'error': '请提供有效的剧情数据'})
+                return
+            if not report or not report.get('issues'):
+                self.send_json(400, {'error': '请提供一致性检查报告'})
+                return
+
+            from ai_providers import get_provider
+            from story_fixer import fix_story
+
+            provider = get_provider(provider_id)
+            result = fix_story(
+                character_id=character_id,
+                story=story,
+                report=report,
+                provider=provider
+            )
+
+            self.send_json(200, {
+                'success': True,
+                'fixed_story': result['fixed_story'],
+                'changes': result['changes'],
+                'provider': provider_id
+            })
+
+        except json.JSONDecodeError as e:
+            self.send_json(500, {'success': False, 'error': f'AI 返回的修正结果格式异常，请重试。详情: {str(e)[:200]}'})
+        except Exception as e:
+            self.send_json(500, {'error': f'剧本修正失败: {str(e)}'})
+
+    # ----------------------------------------------------------
+    # POST /api/translate — 翻译文本（英→中）
+    # ----------------------------------------------------------
+    def handle_translate(self):
+        try:
+            content_length = int(self.headers.get('Content-Length', 0))
+            body = self.rfile.read(content_length)
+            data = json.loads(body.decode('utf-8'))
+
+            text = data.get('text', '').strip()
+            provider_id = data.get('provider', 'gemini')
+
+            if not text:
+                self.send_json(400, {'error': '请提供待翻译文本'})
+                return
+
+            from ai_providers import get_provider
+            provider = get_provider(provider_id)
+
+            prompt = f"""请将以下英文视频提示词翻译为中文，保持专业影视描述风格。只输出翻译结果，不要添加任何说明或额外内容。
+
+{text}"""
+
+            result = provider.generate(
+                prompt=prompt,
+                system_prompt="你是一个专业的影视翻译，擅长将英文视频场景描述翻译为流畅自然的中文。",
+                temperature=0.2,
+                max_tokens=2048
+            )
+
+            self.send_json(200, {
+                'success': True,
+                'translation': result.strip()
+            })
+
+        except Exception as e:
+            self.send_json(500, {'error': f'翻译失败: {str(e)}'})
 
     def handle_list_providers(self):
         try:
@@ -841,11 +951,6 @@ class CyberDateHandler(http.server.SimpleHTTPRequestHandler):
                 self.send_json(400, {'error': '请先选择一个角色'})
                 return
 
-            import importlib
-            import ai_providers
-            import story_generator
-            importlib.reload(ai_providers)
-            importlib.reload(story_generator)
             from ai_providers import get_provider
             from story_generator import generate_story
 

@@ -16,5 +16,13 @@
   },
   "immutable": [],
   "scene_style": "",
-  "notes": ""
+  "notes": "",
+  "voice": {
+    "tone": "",
+    "pitch": "",
+    "speed": "",
+    "emotion_style": "",
+    "accent": "",
+    "speech_habit": ""
+  }
 }

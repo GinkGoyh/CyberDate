@@ -134,6 +134,22 @@ function selectCharacter(charId) {
   } else {
     tbody.innerHTML = '<tr><td colspan="2" style="color:var(--text-dim)">点击「AI 分析特征」自动填充</td></tr>';
   }
+
+  // 语音特征
+  const voiceTbody = document.querySelector('#detailVoice tbody');
+  const voice = char.voice || {};
+  const voiceNames = {
+    tone: '音色', pitch: '音高', speed: '语速',
+    emotion_style: '情感风格', accent: '口音', speech_habit: '说话习惯'
+  };
+  if (Object.keys(voice).length && Object.values(voice).some(v => v)) {
+    voiceTbody.innerHTML = Object.entries(voice)
+      .filter(([k, v]) => v)
+      .map(([k, v]) => `<tr><td>${voiceNames[k] || k}</td><td>${v}</td></tr>`)
+      .join('');
+  } else {
+    voiceTbody.innerHTML = '<tr><td colspan="2" style="color:var(--text-dim)">未设置语音特征</td></tr>';
+  }
 }
 
 // ----------------------------------------------------------
@@ -153,6 +169,13 @@ function showNewCharForm() {
   document.getElementById('charNameInput').value = '';
   document.getElementById('charPersonality').value = '';
   document.getElementById('charBackground').value = '';
+  // 清空语音字段
+  document.getElementById('voiceTone').value = '';
+  document.getElementById('voicePitch').value = '';
+  document.getElementById('voiceSpeed').value = '';
+  document.getElementById('voiceEmotion').value = '';
+  document.getElementById('voiceAccent').value = '';
+  document.getElementById('voiceHabit').value = '';
   document.getElementById('charImagePreviewList').classList.add('hidden');
   document.getElementById('charImagePreviewList').innerHTML = '';
   document.getElementById('dropPlaceholder').classList.remove('hidden');
@@ -170,6 +193,14 @@ function showEditCharForm(char) {
   document.getElementById('charNameInput').value = char.name || '';
   document.getElementById('charPersonality').value = char.personality || '';
   document.getElementById('charBackground').value = char.background || '';
+  // 填充语音字段
+  const editVoice = char.voice || {};
+  document.getElementById('voiceTone').value = editVoice.tone || '';
+  document.getElementById('voicePitch').value = editVoice.pitch || '';
+  document.getElementById('voiceSpeed').value = editVoice.speed || '';
+  document.getElementById('voiceEmotion').value = editVoice.emotion_style || '';
+  document.getElementById('voiceAccent').value = editVoice.accent || '';
+  document.getElementById('voiceHabit').value = editVoice.speech_habit || '';
 
   if (char.reference_images && char.reference_images.length) {
     const list = document.getElementById('charImagePreviewList');
@@ -332,6 +363,14 @@ async function saveCharacter() {
   formData.append('name', charName);
   formData.append('personality', personality);
   formData.append('background', background);
+
+  // 语音特征
+  formData.append('voice_tone', document.getElementById('voiceTone').value.trim());
+  formData.append('voice_pitch', document.getElementById('voicePitch').value.trim());
+  formData.append('voice_speed', document.getElementById('voiceSpeed').value.trim());
+  formData.append('voice_emotion', document.getElementById('voiceEmotion').value.trim());
+  formData.append('voice_accent', document.getElementById('voiceAccent').value.trim());
+  formData.append('voice_habit', document.getElementById('voiceHabit').value.trim());
 
   uploadedImageFiles.forEach((file, idx) => {
     formData.append('images', file);

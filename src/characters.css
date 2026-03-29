@@ -378,3 +378,48 @@
 .char-detail-images img:hover {
   border-color: var(--neon-purple);
 }
+
+/* ==========================================================
+   语音特征 Voice Fields
+   ========================================================== */
+.voice-section {
+  margin-top: 0.5rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid rgba(0, 255, 255, 0.1);
+}
+
+.voice-fields-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem 1rem;
+}
+
+.voice-field-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.voice-field-label {
+  font-size: 0.75rem;
+  color: var(--text-dim);
+  letter-spacing: 0.5px;
+}
+
+.voice-input {
+  font-size: 0.85rem !important;
+  padding: 0.4rem 0.6rem !important;
+  background: rgba(168, 85, 247, 0.05) !important;
+  border: 1px solid rgba(168, 85, 247, 0.2) !important;
+}
+
+.voice-input:focus {
+  border-color: rgba(168, 85, 247, 0.5) !important;
+  box-shadow: 0 0 8px rgba(168, 85, 247, 0.15) !important;
+}
+
+.voice-input::placeholder {
+  color: var(--text-dim);
+  opacity: 0.5;
+  font-size: 0.8rem;
+}

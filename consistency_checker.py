@@ -19,9 +19,14 @@ CHECK_SYSTEM_PROMPT = """你是一个专业的游戏剧情品质审核员。你�
 
 你需要逐节点检查以下内容：
 1. **外观一致性**（seedance_prompt）：每个节点的视频提示词是否正确描述了角色的关键外观特征（发型、服装、配饰、体型、肤色等）。特别注意 immutable（不可变）属性必须严格匹配。
-2. **性格一致性**（subtitle）：角色的对话、语气、行为是否符合其性格设定。
-3. **背景一致性**：剧情内容是否与角色的背景故事矛盾。
-4. **跨节点一致性**：角色的外观/行为在不同节点之间是否保持一致（不能前后矛盾）。
+2. **性格一致性**（subtitle / seedance_prompt 台词）：角色的台词、语气、行为是否符合其性格设定。
+3. **语音一致性**（seedance_prompt 语音描述）：每个节点中对角色语音的描述（音色、语调、语速、情感风格、口音、说话习惯）是否与角色设定的语音特征一致。检查点包括：
+   - 音色/语调描述是否在各节点间保持稳定（不能前一个节点是低沉沙哑，后一个变成清脆明亮）
+   - 情感表达方式是否符合角色性格（如：害羞角色不应有自信洪亮的语音描述）
+   - 说话习惯是否一致（如：角色有口头禅或特殊语气词，应在多个节点间体现）
+   - 口音设定是否前后一致
+4. **背景一致性**：剧情内容是否与角色的背景故事矛盾。
+5. **跨节点一致性**：角色的外观/语音/行为在不同节点之间是否保持一致（不能前后矛盾）。
 
 你必须严格按照以下 JSON 格式输出，不要输出任何其他内容：
 
@@ -33,7 +38,7 @@ CHECK_SYSTEM_PROMPT = """你是一个专业的游戏剧情品质审核员。你�
     {
       "node_id": "节点ID",
       "severity": "error|warning|info",
-      "category": "appearance|personality|background|continuity",
+      "category": "appearance|personality|voice|background|continuity",
       "field": "seedance_prompt 或 subtitle",
       "detail": "具体问题描述",
       "suggestion": "修复建议"
@@ -110,6 +115,20 @@ def build_check_prompt(character, story):
         for key, val in features.items():
             if val:
                 char_info += f"\n- {key}: {val}"
+    
+    # 语音特征
+    voice = character.get('voice', {})
+    voice_names = {
+        'tone': '音色', 'pitch': '音高', 'speed': '语速',
+        'emotion_style': '情感风格', 'accent': '口音', 'speech_habit': '说话习惯'
+    }
+    has_voice = any(v for v in voice.values()) if voice else False
+    if has_voice:
+        char_info += "\n\n## 语音特征（语音一致性检查项）"
+        for key, val in voice.items():
+            if val:
+                label = voice_names.get(key, key)
+                char_info += f"\n- {label}: {val}"
     
     # 不可变属性
     immutable = character.get('immutable', [])
@@ -494,13 +513,8 @@ def _check_text(character, story, provider):
         prompt=user_prompt,
         system_prompt=CHECK_SYSTEM_PROMPT,
         temperature=0.3,
-        max_tokens=4096
+        max_tokens=8192
     )
-    
-    import sys
-    print(f"[ConsistencyCheck DEBUG] response_text 长度: {len(response_text) if response_text else 0}", file=sys.stderr)
-    if response_text:
-        print(f"[ConsistencyCheck DEBUG] 前200字符: {repr(response_text[:200])}", file=sys.stderr)
     
     return parse_ai_json(response_text)
 
@@ -558,7 +572,7 @@ def _check_visual(character, story, provider, frames):
         images=all_images,
         system_prompt=VISUAL_CHECK_SYSTEM_PROMPT,
         temperature=0.3,
-        max_tokens=4096
+        max_tokens=8192
     )
     
     return parse_ai_json(response_text)

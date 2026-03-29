@@ -58,11 +58,17 @@ SYSTEM_PROMPT = """你是一个专业的互动视频游戏剧情设计师。你�
 
 重要规则：
 1. video 字段留空（用户后续自行上传视频）
-2. seedance_prompt 必须是英文，包含详细的画面描述
-3. seedance_prompt 需包含角色的关键外观特征（服装、发型等），确保生成一致性
-4. 字幕要符合角色的性格和说话方式
-5. 节点 ID 使用简洁的英文命名（如 intro, first_meet, dance_start）
-6. 剧情要有起承转合，节奏合理"""
+2. seedance_prompt 必须是英文，是完整的视频生成描述，包含以下全部要素：
+   a) 画面：场景环境、灯光氛围、镜头角度和运动
+   b) 角色外观：服装、发型、配饰等关键特征（immutable 属性必须每个节点都写）
+   c) 角色动作：表情、肢体语言、移动方式
+   d) 角色台词：角色在该节点说的话（用引号括起来）
+   e) 语音风格：音色、语气、语调、情绪状态（如 "Voice: warm alto, soft and shy, slightly breathless"）
+3. subtitle 是中文旁白/内心独白（第一人称玩家视角），不包含角色台词
+   例如：「你感受到她加快的心跳……」「霓虹灯在她瞳孔中碎裂成星光。」
+4. 节点 ID 使用简洁的英文命名（如 intro, first_meet, dance_start）
+5. 剧情要有起承转合，节奏合理
+6. 每个节点的语音风格描述必须与角色的 voice 设定一致"""
 
 def build_user_prompt(character, mood, duration, custom_plot=""):
     """构建用户 prompt"""
@@ -99,6 +105,19 @@ def build_user_prompt(character, mood, duration, custom_plot=""):
             if val:
                 char_info += f"\n- {key}: {val}"
     
+    # 语音特征（用于 seedance_prompt 的语音描述）
+    voice = character.get('voice', {})
+    if voice and any(voice.values()):
+        char_info += "\n\n## 语音特征（seedance_prompt 中必须体现）"
+        voice_labels = {
+            'tone': '音色', 'pitch': '音调', 'speed': '语速',
+            'emotion_style': '情感风格', 'accent': '口音', 'speech_habit': '说话习惯'
+        }
+        for key, label in voice_labels.items():
+            val = voice.get(key, '')
+            if val:
+                char_info += f"\n- {label}: {val}"
+
     # 用户自定义剧情
     custom_section = ""
     if custom_plot:

@@ -68,6 +68,37 @@
                 <label class="field-label">背景信息</label>
                 <textarea id="charBackground" class="editor-textarea" rows="3" placeholder="赛博朋克世界的夜店驻唱歌手..."></textarea>
               </div>
+
+              <!-- 语音特征 -->
+              <div class="editor-field voice-section">
+                <label class="field-label">🎙️ 语音特征 <small class="field-hint">（Seedance 视频中角色的声音风格）</small></label>
+                <div class="voice-fields-grid">
+                  <div class="voice-field-item">
+                    <label class="voice-field-label">音色</label>
+                    <input id="voiceTone" type="text" class="editor-input voice-input" placeholder="温柔的女中音，带有一丝沙哑的磁性" />
+                  </div>
+                  <div class="voice-field-item">
+                    <label class="voice-field-label">音高</label>
+                    <input id="voicePitch" type="text" class="editor-input voice-input" placeholder="中低音" />
+                  </div>
+                  <div class="voice-field-item">
+                    <label class="voice-field-label">语速</label>
+                    <input id="voiceSpeed" type="text" class="editor-input voice-input" placeholder="缓慢从容，关键时刻会加快" />
+                  </div>
+                  <div class="voice-field-item">
+                    <label class="voice-field-label">情感风格</label>
+                    <input id="voiceEmotion" type="text" class="editor-input voice-input" placeholder="平时优雅克制，害羞时声音变得轻柔" />
+                  </div>
+                  <div class="voice-field-item">
+                    <label class="voice-field-label">口音</label>
+                    <input id="voiceAccent" type="text" class="editor-input voice-input" placeholder="标准，吐字清晰" />
+                  </div>
+                  <div class="voice-field-item">
+                    <label class="voice-field-label">说话习惯</label>
+                    <input id="voiceHabit" type="text" class="editor-input voice-input" placeholder="喜欢用省略号式的停顿" />
+                  </div>
+                </div>
+              </div>
             </div>
 
             <!-- 右列：图片上传 -->
@@ -142,6 +173,12 @@
               <div class="info-section">
                 <h3 class="info-title">外貌特征</h3>
                 <table id="detailFeatures" class="features-table">
+                  <tbody></tbody>
+                </table>
+              </div>
+              <div class="info-section">
+                <h3 class="info-title">🎙️ 语音特征</h3>
+                <table id="detailVoice" class="features-table">
                   <tbody></tbody>
                 </table>
               </div>

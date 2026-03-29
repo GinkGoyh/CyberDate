@@ -37,7 +37,7 @@ OPENAI_TEAM_BASE     = "https://co.yes.vg/team/v1"
 
 # AI 请求默认参数
 DEFAULT_TEMPERATURE  = 0.7
-DEFAULT_MAX_TOKENS   = 4096
+DEFAULT_MAX_TOKENS   = 8192
 CURL_TIMEOUT         = 120
 CURL_TIMEOUT_VLM     = 180
 
@@ -245,11 +245,7 @@ class GeminiProvider(AIProvider):
         
         # 构建请求
         full_prompt = f"{system_prompt}\n\n{prompt}" if system_prompt else prompt
-        # 检测 prompt 是否要求 JSON 输出
-        wants_json = any(kw in full_prompt.lower() for kw in ['json', 'json格式', 'json 格式'])
         gen_config = {"temperature": temperature, "maxOutputTokens": max_tokens}
-        if wants_json:
-            gen_config["responseMimeType"] = "application/json"
         
         request_body = json.dumps({
             "contents": [{"parts": [{"text": full_prompt}]}],
@@ -273,47 +269,16 @@ class GeminiProvider(AIProvider):
             
             result = json.loads(proc.stdout)
             if 'error' in result:
-                error_msg = json.dumps(result["error"], ensure_ascii=False)
-                # 如果 responseMimeType 导致错误，去掉它重试
-                if wants_json and ('responseMimeType' in error_msg or 'mime' in error_msg.lower()):
-                    gen_config.pop("responseMimeType", None)
-                    retry_body = json.dumps({
-                        "contents": [{"parts": [{"text": full_prompt}]}],
-                        "generationConfig": gen_config
-                    })
-                    with tempfile.NamedTemporaryFile(mode='w', suffix='.json', delete=False, encoding='utf-8') as tmp2:
-                        tmp2.write(retry_body)
-                        tmp2_path = tmp2.name
-                    try:
-                        retry_cmd = curl_cmd.copy()
-                        retry_cmd[-2] = f'@{tmp2_path}'  # replace -d @path
-                        # Actually rebuild properly
-                        retry_cmd = ['curl', '-s', '-X', 'POST', gemini_url,
-                                    '-H', 'Content-Type: application/json']
-                        if api_key.startswith("team-"):
-                            retry_cmd += ['-H', f'Authorization: Bearer {api_key}']
-                        retry_cmd += ['-d', f'@{tmp2_path}', '--max-time', str(CURL_TIMEOUT)]
-                        proc2 = subprocess.run(retry_cmd, capture_output=True, text=True, timeout=CURL_TIMEOUT + 5)
-                        result = json.loads(proc2.stdout)
-                        if 'error' in result:
-                            raise Exception(f'Gemini API 错误: {json.dumps(result["error"], ensure_ascii=False)}')
-                    finally:
-                        os.unlink(tmp2_path)
-                else:
-                    raise Exception(f'Gemini API 错误: {error_msg}')
+                raise Exception(f'Gemini API 错误: {json.dumps(result["error"], ensure_ascii=False)}')
             
             # 安全提取响应文本
             try:
                 response_text = result['candidates'][0]['content']['parts'][0]['text']
             except (KeyError, IndexError) as e:
                 # 调试：打印完整响应结构
-                import sys
-                print(f"[Gemini DEBUG] 响应结构异常: {json.dumps(result, ensure_ascii=False)[:1000]}", file=sys.stderr)
                 raise Exception(f"Gemini 响应结构异常，无法提取文本。candidates: {json.dumps(result.get('candidates', 'missing'), ensure_ascii=False)[:500]}")
             
             if not response_text or not response_text.strip():
-                import sys
-                print(f"[Gemini DEBUG] 响应文本为空。完整结果: {json.dumps(result, ensure_ascii=False)[:1000]}", file=sys.stderr)
                 raise Exception("Gemini 返回了空响应")
             
             return response_text
@@ -350,11 +315,7 @@ class GeminiProvider(AIProvider):
                 }
             })
         
-        # 检测 prompt 是否要求 JSON 输出
-        wants_json = any(kw in full_prompt.lower() for kw in ['json', 'json格式', 'json 格式'])
         gen_config = {"temperature": temperature, "maxOutputTokens": max_tokens}
-        if wants_json:
-            gen_config["responseMimeType"] = "application/json"
         
         request_body = json.dumps({
             "contents": [{"parts": parts}],

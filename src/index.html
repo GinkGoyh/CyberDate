@@ -74,10 +74,20 @@
           <div id="videoPlaceholderTip" class="video-placeholder-tip hidden">未配置视频</div>
         </div>
 
+        <!-- 视频提示词 (Seedance) -->
+        <div class="editor-field seedance-field">
+          <label class="field-label">🎬 视频提示词 <small class="field-hint">(画面 + 台词 + 语音风格)</small></label>
+          <textarea id="seedanceInput" class="editor-textarea seedance-textarea" rows="5" placeholder="First-person POV entering a cyberpunk bar. A woman with golden hair in a red-black corset dress turns around, her voice soft and slightly shy: &quot;Commander... I didn&#39;t expect to see you here.&quot; Voice: warm alto, gentle, slightly breathless with a hint of nervousness."></textarea>
+          <div class="seedance-translate-row">
+            <button id="seedanceTranslateBtn" class="editor-btn translate-btn" title="翻译为中文">🌐 查看中文翻译</button>
+            <div id="seedanceTranslation" class="seedance-translation hidden"></div>
+          </div>
+        </div>
+
         <!-- 字幕编辑 -->
         <div class="editor-field">
-          <label class="field-label">字幕文字</label>
-          <textarea id="subtitleInput" class="editor-textarea" rows="3" placeholder="输入字幕内容..."></textarea>
+          <label class="field-label">💬 旁白字幕 <small class="field-hint">(第一人称内心独白 / 环境描写)</small></label>
+          <textarea id="subtitleInput" class="editor-textarea" rows="2" placeholder="你感受到她加快的心跳，霓虹灯在她瞳孔中碎裂成星光..."></textarea>
         </div>
 
         <!-- 节点类型 -->
@@ -291,6 +301,40 @@
             </div>
           </div>
 
+          <!-- 一致性检查选项 -->
+          <div class="ai-field">
+            <label class="ai-label">
+              <input type="checkbox" id="aiAutoCheck" class="ai-checkbox" />
+              🔍 生成后自动一致性检查 & 修正
+            </label>
+            <div id="aiCheckOptions" class="ai-check-options hidden">
+              <div class="ai-check-row">
+                <label class="ai-check-label">检查模型</label>
+                <select id="aiCheckProvider" class="editor-input ai-check-select">
+                  <option value="_same">同生成模型</option>
+                </select>
+              </div>
+              <div class="ai-check-row">
+                <label class="ai-check-label">检查轮数</label>
+                <div class="ai-rounds-grid">
+                  <button class="ai-round-btn active" data-rounds="1">1 轮</button>
+                  <button class="ai-round-btn" data-rounds="2">2 轮</button>
+                  <button class="ai-round-btn" data-rounds="3">3 轮</button>
+                </div>
+              </div>
+              <div class="ai-check-row">
+                <label class="ai-check-label">自动修正</label>
+                <label class="ai-toggle-label">
+                  <input type="checkbox" id="aiAutoFix" checked />
+                  <span>检查到问题时自动修正（否则仅报告）</span>
+                </label>
+              </div>
+              <div class="ai-check-time-hint">
+                <span id="aiTimeEstimate">⏱ 预计额外耗时：约 30-60 秒/轮</span>
+              </div>
+            </div>
+          </div>
+
           <!-- 剧本预览区（生成后显示） -->
           <div id="aiPreviewSection" class="ai-preview-section hidden">
             <div class="ai-preview-header">
@@ -456,6 +500,25 @@
 
         <!-- 通过项 -->
         <div id="consistencyPassed" class="consistency-passed"></div>
+
+        <!-- AI 自动修正按钮区 -->
+        <div id="fixButtonArea" class="fix-button-area hidden">
+          <button id="autoFixBtn" class="editor-btn fix-btn">🔧 AI 自动修正</button>
+          <small class="fix-hint">根据检查报告，AI 将自动修正问题</small>
+        </div>
+
+        <!-- Diff 对比面板 -->
+        <div id="diffPanel" class="diff-panel hidden">
+          <div class="diff-panel-header">
+            <h4 class="diff-title">📝 修正对比</h4>
+            <div class="diff-actions">
+              <button id="applyAllFixes" class="editor-btn apply-btn">✅ 全部应用</button>
+              <button id="discardFixes" class="editor-btn discard-btn">❌ 放弃</button>
+            </div>
+          </div>
+          <div class="diff-summary" id="diffSummary"></div>
+          <div class="diff-list" id="diffList"></div>
+        </div>
       </div>
     </aside>
   </div>
