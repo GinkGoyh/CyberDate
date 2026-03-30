@@ -3331,3 +3331,140 @@ html, body {
     grid-template-columns: 1fr;
   }
 }
+
+/* ==========================================================
+   节点编辑弹窗（Modal）
+   ========================================================== */
+
+/* Mini 触发区（左侧面板内） */
+.node-editor-mini {
+  padding: 0.6rem 0.75rem;
+  margin: 0 0.5rem;
+  border: 1px solid rgba(0,255,255,0.15);
+  border-radius: 6px;
+  background: rgba(0,255,255,0.03);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.node-editor-mini-title {
+  font-size: 0.8rem;
+  color: var(--neon-cyan);
+  font-family: 'SF Mono', monospace;
+}
+
+/* 弹窗尺寸 */
+.node-editor-dialog {
+  width: 90vw;
+  max-width: 960px;
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Tab 导航 */
+.node-tabs {
+  display: flex;
+  gap: 0;
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+  padding: 0 1.2rem;
+  flex-shrink: 0;
+}
+
+.node-tab {
+  padding: 0.6rem 1.2rem;
+  background: none;
+  border: none;
+  color: var(--text-dim);
+  font-size: 0.85rem;
+  cursor: pointer;
+  position: relative;
+  transition: color 0.2s;
+}
+
+.node-tab:hover {
+  color: var(--text-main);
+}
+
+.node-tab.active {
+  color: var(--neon-cyan);
+}
+
+.node-tab.active::after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--neon-cyan);
+  border-radius: 1px 1px 0 0;
+}
+
+/* Tab 内容面板 */
+.node-editor-body {
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+}
+
+.node-tab-panel {
+  display: none;
+  padding: 1rem 1.2rem;
+}
+
+.node-tab-panel.active {
+  display: block;
+}
+
+/* 基础 Tab 双列布局 */
+.node-edit-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem;
+}
+
+.node-edit-col-left,
+.node-edit-col-right {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+/* 视频预览在弹窗中更大 */
+.node-editor-dialog .preview-video {
+  max-height: 280px;
+  border-radius: 6px;
+}
+
+/* 底部操作 */
+.node-editor-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.8rem 1.2rem;
+  border-top: 1px solid rgba(255,255,255,0.08);
+  flex-shrink: 0;
+}
+
+.node-editor-footer-right {
+  display: flex;
+  gap: 0.5rem;
+}
+
+/* 提示词 Tab 中更大的编辑区 */
+.node-editor-dialog .seedance-textarea {
+  min-height: 160px;
+}
+
+/* 响应式 */
+@media (max-width: 768px) {
+  .node-editor-dialog {
+    width: 96vw;
+    max-height: 94vh;
+  }
+  .node-edit-columns {
+    grid-template-columns: 1fr;
+  }
+}

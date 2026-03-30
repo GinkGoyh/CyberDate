@@ -30,9 +30,11 @@ function getSelectedCharacterId() {
 const editorPanel      = document.getElementById('editorPanel');
 const togglePanelBtn   = document.getElementById('togglePanelBtn');
 const flowTree         = document.getElementById('flowTree');
-const nodeEditor       = document.getElementById('nodeEditor');
+const nodeEditor       = document.getElementById('nodeEditorModal');
 const nodeEditorTitle  = document.getElementById('nodeEditorTitle');
 const closeNodeEditor  = document.getElementById('closeNodeEditor');
+const nodeEditorMini   = document.getElementById('nodeEditorMini');
+const nodeEditorMiniTitle = document.getElementById('nodeEditorMiniTitle');
 
 // 节点编辑字段
 const videoPathInput   = document.getElementById('videoPathInput');
@@ -309,7 +311,7 @@ function openNodeEditor(nodeId) {
     el.classList.toggle('selected', el.dataset.nodeId === nodeId);
   });
 
-  nodeEditorTitle.textContent = `编辑：${nodeId}`;
+  nodeEditorTitle.textContent = `📋 编辑节点：${nodeId}`;
   subtitleInput.value = node.subtitle || '';
   if (seedanceInput) {
     seedanceInput.value = node.seedance_prompt || '';
@@ -336,6 +338,13 @@ function openNodeEditor(nodeId) {
 
   updateNodeTypeFields(currentType, node);
   nodeEditor.classList.remove('hidden');
+  // 同步 mini 触发区
+  if (nodeEditorMini) {
+    nodeEditorMini.classList.remove('hidden');
+    nodeEditorMiniTitle.textContent = '// ' + nodeId;
+  }
+  // 默认显示第一个 tab
+  _switchNodeTab('tab-basic');
 }
 
 // ----------------------------------------------------------
@@ -583,7 +592,9 @@ function bindEditorEvents() {
 
   // 关闭节点编辑区
   closeNodeEditor.addEventListener('click', () => {
+    if (typeof collectNodeEditorData === 'function') collectNodeEditorData();
     nodeEditor.classList.add('hidden');
+    if (nodeEditorMini) nodeEditorMini.classList.add('hidden');
     selectedNodeId = null;
     document.querySelectorAll('.flow-node-item').forEach((el) => el.classList.remove('selected'));
   });
@@ -704,6 +715,7 @@ function bindEditorEvents() {
     delete editorStory.nodes[idToDelete];
     selectedNodeId = null;
     nodeEditor.classList.add('hidden');
+    if (nodeEditorMini) nodeEditorMini.classList.add('hidden');
     renderFlowTree();
     showStatus(`节点 ${idToDelete} 已删除`, 'success');
   });
@@ -780,6 +792,7 @@ function bindEditorEvents() {
     localStorage.removeItem(STORAGE_KEY);
     selectedNodeId = null;
     nodeEditor.classList.add('hidden');
+    if (nodeEditorMini) nodeEditorMini.classList.add('hidden');
     fetch('/api/story')
       .then((res) => res.json())
       .then((data) => {
@@ -1665,7 +1678,7 @@ document.getElementById('hardRefreshBtn')?.addEventListener('click', () => {
           editorStory = data.story;
           localStorage.setItem(STORAGE_KEY, JSON.stringify(editorStory));
           selectedNodeId = null;
-          document.getElementById('nodeEditor').classList.add('hidden');
+          document.getElementById('nodeEditorModal').classList.add('hidden');
           renderFlowTree();
           showStatus('已加载存档「' + slotName + '」', 'success');
           slotsDialog.classList.add('hidden');
@@ -2624,3 +2637,60 @@ document.getElementById('hardRefreshBtn')?.addEventListener('click', () => {
   };
 
 })();
+
+
+// ==========================================================
+// 节点编辑弹窗 — Tab 切换 + 关闭逻辑
+// ==========================================================
+(function initNodeEditorModal() {
+  // Tab 切换
+  document.querySelectorAll('.node-tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      _switchNodeTab(tab.dataset.tab);
+    });
+  });
+
+  // 关闭按钮（取消）— 保存数据后仅关闭弹窗，保留节点选中状态
+  const cancelBtn = document.getElementById('closeNodeEditorCancel');
+  if (cancelBtn) {
+    cancelBtn.addEventListener('click', () => {
+      if (typeof collectNodeEditorData === 'function') collectNodeEditorData();
+      const modal = document.getElementById('nodeEditorModal');
+      if (modal) modal.classList.add('hidden');
+    });
+  }
+
+  // 点击 overlay 外部关闭
+  const modal = document.getElementById('nodeEditorModal');
+  if (modal) {
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) {
+        // 先保存数据再关闭
+        if (typeof collectNodeEditorData === 'function') collectNodeEditorData();
+        modal.classList.add('hidden');
+      }
+    });
+  }
+
+  // Mini 触发区的编辑按钮
+  const openBtn = document.getElementById('openNodeEditorModal');
+  if (openBtn) {
+    openBtn.addEventListener('click', () => {
+      const modal = document.getElementById('nodeEditorModal');
+      if (modal) modal.classList.remove('hidden');
+      _switchNodeTab('tab-basic');
+    });
+  }
+})();
+
+window._switchNodeTab = function(tabId) {
+  // 切换前自动保存当前 tab 的数据
+  if (typeof collectNodeEditorData === 'function') collectNodeEditorData();
+
+  document.querySelectorAll('.node-tab').forEach(t => {
+    t.classList.toggle('active', t.dataset.tab === tabId);
+  });
+  document.querySelectorAll('.node-tab-panel').forEach(p => {
+    p.classList.toggle('active', p.id === tabId);
+  });
+};

@@ -53,194 +53,10 @@
         <div id="flowTree" class="flow-tree"></div>
       </div>
 
-      <!-- 节点详情编辑区（手风琴，点击节点后展开） -->
-      <div id="nodeEditor" class="node-editor hidden">
-        <div class="node-editor-header">
-          <span id="nodeEditorTitle" class="node-editor-title">编辑节点</span>
-          <button id="closeNodeEditor" class="icon-btn" title="关闭">✕</button>
-        </div>
-
-        <!-- 视频文件 -->
-        <div class="editor-field">
-          <label class="field-label">视频文件</label>
-          <div class="video-path-row">
-            <input id="videoPathInput" type="text" class="editor-input video-path-input" placeholder="videos/xxx.mp4" />
-            <button id="uploadVideoBtn" class="editor-btn cyan-btn small-btn">上传</button>
-            <button id="removeVideoBtn" class="editor-btn danger-btn small-btn hidden">移除</button>
-            <input id="videoFileInput" type="file" accept="video/mp4,video/quicktime,video/mov,.mp4,.mov" class="hidden" />
-          </div>
-          <!-- 小窗视频预览 -->
-          <video id="previewVideo" class="preview-video hidden" controls></video>
-          <div id="videoPlaceholderTip" class="video-placeholder-tip hidden">未配置视频</div>
-        </div>
-
-        <!-- 视频提示词 (Seedance) -->
-        <div class="editor-field seedance-field">
-          <div class="seedance-header-row">
-            <label class="field-label">🎬 视频提示词 <small class="field-hint">(画面 + 台词 + 语音风格)</small></label>
-            <div class="seedance-lang-switch">
-              <span class="lang-label">提示词语言</span>
-              <button id="seedanceLangToggle" class="lang-toggle-btn" data-lang="zh" title="切换提示词语言">
-                <span class="lang-opt" data-val="zh">中文</span>
-                <span class="lang-opt" data-val="en">EN</span>
-              </button>
-            </div>
-          </div>
-          <textarea id="seedanceInput" class="editor-textarea seedance-textarea" rows="5" placeholder="第一人称视角推门进入赛博朋克酒吧。@角色参考图 一个金发女性身穿红黑束身裙转过身来，语气温柔带着一丝害羞："指挥官……没想到你会来。" 声音：温柔的女中音，轻柔的，略带紧张的气息。"></textarea>
-
-          <!-- 参考素材槽位 -->
-          <div class="seedance-refs-panel">
-            <div class="refs-header">
-              <span class="refs-title">📎 参考素材</span>
-              <button id="seedanceRefsToggle" class="editor-btn dim-btn tiny-btn">展开</button>
-            </div>
-            <div id="seedanceRefsBody" class="refs-body hidden">
-              <div class="refs-grid">
-                <div class="ref-slot" data-slot="character">
-                  <div class="ref-slot-header">
-                    <span>👤 角色参考图</span>
-                    <small class="ref-hint">提示词中用 @角色参考图 引用</small>
-                  </div>
-                  <div class="ref-slot-drop" data-slot="character">
-                    <input type="file" accept="image/*" class="ref-file-input hidden" data-slot="character" />
-                    <div class="ref-slot-preview hidden" data-slot="character"></div>
-                    <div class="ref-slot-placeholder">拖拽或点击上传</div>
-                  </div>
-                </div>
-                <div class="ref-slot" data-slot="scene">
-                  <div class="ref-slot-header">
-                    <span>🏙️ 场景参考图</span>
-                    <small class="ref-hint">提示词中用 @场景参考图 引用</small>
-                  </div>
-                  <div class="ref-slot-drop" data-slot="scene">
-                    <input type="file" accept="image/*" class="ref-file-input hidden" data-slot="scene" />
-                    <div class="ref-slot-preview hidden" data-slot="scene"></div>
-                    <div class="ref-slot-placeholder">拖拽或点击上传</div>
-                  </div>
-                </div>
-                <div class="ref-slot" data-slot="firstframe">
-                  <div class="ref-slot-header">
-                    <span>🖼️ 首帧图</span>
-                    <small class="ref-hint">提示词中用 @首帧 引用，作为视频起始画面</small>
-                  </div>
-                  <div class="ref-slot-drop" data-slot="firstframe">
-                    <input type="file" accept="image/*" class="ref-file-input hidden" data-slot="firstframe" />
-                    <div class="ref-slot-preview hidden" data-slot="firstframe"></div>
-                    <div class="ref-slot-placeholder">拖拽或点击上传</div>
-                  </div>
-                </div>
-              </div>
-              <div class="refs-tip">
-                <details>
-                  <summary>💡 Seedance 2.0 提示词写法指南</summary>
-                  <div class="refs-tip-content">
-                    <p><strong>@ 引用系统</strong>：在提示词中用 <code>@素材名</code> 指定素材用途</p>
-                    <ul>
-                      <li><code>@角色参考图 作为首帧</code> — 以角色图为起始画面</li>
-                      <li><code>@场景参考图 参考场景环境</code> — 使用场景图的环境风格</li>
-                      <li><code>@首帧 作为视频起始画面</code> — 精确控制首帧</li>
-                    </ul>
-                    <p><strong>结构模板</strong>：<code>[场景描述] @角色参考图 [角色动作+表情] [台词] [语音风格]</code></p>
-                    <p><strong>支持</strong>：最多9张图 + 3个视频 + 3个音频，总计12个素材</p>
-                  </div>
-                </details>
-              </div>
-            </div>
-          </div>
-
-          <div class="seedance-translate-row">
-            <button id="seedanceTranslateBtn" class="editor-btn translate-btn" title="翻译提示词">🌐 <span id="translateBtnText">查看英文翻译</span></button>
-            <div id="seedanceTranslation" class="seedance-translation hidden"></div>
-          </div>
-        </div>
-
-        <!-- 字幕编辑 -->
-        <div class="editor-field">
-          <label class="field-label">💬 旁白字幕 <small class="field-hint">(第一人称内心独白 / 环境描写)</small></label>
-          <textarea id="subtitleInput" class="editor-textarea" rows="2" placeholder="你感受到她加快的心跳，霓虹灯在她瞳孔中碎裂成星光..."></textarea>
-        </div>
-
-        <!-- 节点类型 -->
-        <div class="editor-field">
-          <label class="field-label">节点类型</label>
-          <div class="radio-group">
-            <label class="radio-label">
-              <input type="radio" name="nodeType" value="autoNext" /> 自动跳转
-            </label>
-            <label class="radio-label">
-              <input type="radio" name="nodeType" value="choices" /> 选项分支
-            </label>
-            <label class="radio-label">
-              <input type="radio" name="nodeType" value="ending" /> 结局
-            </label>
-          </div>
-        </div>
-
-        <!-- 自动跳转目标（autoNext 时显示） -->
-        <div id="autoNextField" class="editor-field hidden">
-          <label class="field-label">自动跳转到</label>
-          <select id="autoNextSelect" class="editor-select"></select>
-        </div>
-
-        <!-- 选项编辑（choices 时显示） -->
-        <div id="choicesField" class="editor-field hidden">
-
-          <!-- 分支模式开关 -->
-          <div class="branch-mode-bar">
-            <label class="field-label" style="margin-bottom:0">分支模式</label>
-            <div class="branch-toggle-wrap">
-              <button id="branchModeToggle" class="branch-toggle fake" data-mode="fake">
-                <span class="branch-toggle-thumb"></span>
-              </button>
-              <span id="branchModeLabel" class="branch-mode-label fake-label">假分支</span>
-            </div>
-          </div>
-
-          <!-- 假分支面板 -->
-          <div id="fakeBranchPanel" class="branch-panel">
-            <div class="editor-field">
-              <label class="field-label">选项 A 文字</label>
-              <input id="fakeChoiceA" type="text" class="editor-input" placeholder="选项A" />
-            </div>
-            <div class="editor-field">
-              <label class="field-label">选项 B 文字</label>
-              <input id="fakeChoiceB" type="text" class="editor-input" placeholder="选项B" />
-            </div>
-            <div class="editor-field">
-              <label class="field-label">下一个节点</label>
-              <select id="fakeNextSelect" class="editor-select"></select>
-            </div>
-          </div>
-
-          <!-- 真分支面板 -->
-          <div id="realBranchPanel" class="branch-panel hidden">
-            <div class="real-branch-group">
-              <div class="real-branch-header">选项 A</div>
-              <input id="realChoiceAText" type="text" class="editor-input" placeholder="选项A文字" />
-              <label class="field-label mini-label">下一个节点</label>
-              <select id="realChoiceANext" class="editor-select"></select>
-            </div>
-            <div class="real-branch-group">
-              <div class="real-branch-header">选项 B</div>
-              <input id="realChoiceBText" type="text" class="editor-input" placeholder="选项B文字" />
-              <label class="field-label mini-label">下一个节点</label>
-              <select id="realChoiceBNext" class="editor-select"></select>
-            </div>
-          </div>
-        </div>
-
-        <!-- 结局标题（ending 时显示） -->
-        <div id="endingField" class="editor-field hidden">
-          <label class="field-label">结局标题</label>
-          <input id="endingTitleInput" type="text" class="editor-input" placeholder="TO BE CONTINUED" />
-          <label class="field-label" style="margin-top:8px">结局评分（可选）</label>
-          <input id="endingScoreInput" type="text" class="editor-input" placeholder="★★★★★" />
-        </div>
-
-        <!-- 节点操作按钮 -->
-        <div class="node-editor-actions">
-          <button id="deleteNodeBtn" class="editor-btn danger-btn">删除节点</button>
-        </div>
+      <!-- 节点编辑（弹窗模式 - 触发区域在流程树节点点击中） -->
+      <div id="nodeEditorMini" class="node-editor-mini hidden">
+        <span id="nodeEditorMiniTitle" class="node-editor-mini-title">// 选中节点</span>
+        <button id="openNodeEditorModal" class="editor-btn cyan-btn small-btn">📝 编辑节点</button>
       </div>
 
       <!-- 底部操作栏 -->
@@ -618,5 +434,220 @@
 
   <script src="app.js"></script>
   <script src="editor.js"></script>
+
+    <!-- ======================================================
+         节点编辑弹窗
+         ====================================================== -->
+    <div id="nodeEditorModal" class="modal-overlay hidden">
+      <div class="modal-dialog node-editor-dialog">
+        <div class="modal-header">
+          <h3 id="nodeEditorTitle">📋 编辑节点</h3>
+          <button id="closeNodeEditor" class="modal-close">✕</button>
+        </div>
+
+        <!-- Tab 导航 -->
+        <div class="node-tabs">
+          <button class="node-tab active" data-tab="tab-basic">🎬 基础</button>
+          <button class="node-tab" data-tab="tab-prompt">✏️ 提示词 & 素材</button>
+          <button class="node-tab" data-tab="tab-branch">🔀 分支</button>
+        </div>
+
+        <div class="modal-body node-editor-body">
+
+          <!-- ═══ Tab 1: 基础 ═══ -->
+          <div id="tab-basic" class="node-tab-panel active">
+            <div class="node-edit-columns">
+              <!-- 左列：视频预览 -->
+              <div class="node-edit-col-left">
+                <div class="editor-field">
+                  <label class="field-label">视频文件</label>
+                  <div class="video-path-row">
+                    <input id="videoPathInput" type="text" class="editor-input video-path-input" placeholder="videos/xxx.mp4" />
+                    <button id="uploadVideoBtn" class="editor-btn cyan-btn small-btn">上传</button>
+                    <button id="removeVideoBtn" class="editor-btn danger-btn small-btn hidden">移除</button>
+                    <input id="videoFileInput" type="file" accept="video/mp4,video/quicktime,video/mov,.mp4,.mov" class="hidden" />
+                  </div>
+                  <video id="previewVideo" class="preview-video hidden" controls></video>
+                  <div id="videoPlaceholderTip" class="video-placeholder-tip hidden">未配置视频</div>
+                </div>
+              </div>
+
+              <!-- 右列：旁白 -->
+              <div class="node-edit-col-right">
+                <div class="editor-field">
+                  <label class="field-label">💬 旁白字幕 <small class="field-hint">(第一人称内心独白 / 环境描写)</small></label>
+                  <textarea id="subtitleInput" class="editor-textarea" rows="4" placeholder="你感受到她加快的心跳，霓虹灯在她瞳孔中碎裂成星光..."></textarea>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ═══ Tab 2: 提示词 & 素材 ═══ -->
+          <div id="tab-prompt" class="node-tab-panel">
+            <div class="editor-field seedance-field">
+              <div class="seedance-header-row">
+                <label class="field-label">🎬 视频提示词 <small class="field-hint">(画面 + 台词 + 语音风格)</small></label>
+                <div class="seedance-lang-switch">
+                  <span class="lang-label">提示词语言</span>
+                  <button id="seedanceLangToggle" class="lang-toggle-btn" data-lang="zh" title="切换提示词语言">
+                    <span class="lang-opt" data-val="zh">中文</span>
+                    <span class="lang-opt" data-val="en">EN</span>
+                  </button>
+                </div>
+              </div>
+              <textarea id="seedanceInput" class="editor-textarea seedance-textarea" rows="8" placeholder="第一人称视角推门进入赛博朋克酒吧。@角色参考图 一个金发女性身穿红黑束身裙转过身来，语气温柔带着一丝害羞：&quot;指挥官……没想到你会来。&quot; 声音：温柔的女中音，轻柔的，略带紧张的气息。"></textarea>
+
+              <!-- 参考素材槽位 -->
+              <div class="seedance-refs-panel">
+                <div class="refs-header">
+                  <span class="refs-title">📎 参考素材</span>
+                  <button id="seedanceRefsToggle" class="editor-btn dim-btn tiny-btn">展开</button>
+                </div>
+                <div id="seedanceRefsBody" class="refs-body hidden">
+                  <div class="refs-grid">
+                    <div class="ref-slot" data-slot="character">
+                      <div class="ref-slot-header">
+                        <span>👤 角色参考图</span>
+                        <small class="ref-hint">提示词中用 @角色参考图 引用</small>
+                      </div>
+                      <div class="ref-slot-drop" data-slot="character">
+                        <input type="file" accept="image/*" class="ref-file-input hidden" data-slot="character" />
+                        <div class="ref-slot-preview hidden" data-slot="character"></div>
+                        <div class="ref-slot-placeholder">拖拽或点击上传</div>
+                      </div>
+                    </div>
+                    <div class="ref-slot" data-slot="scene">
+                      <div class="ref-slot-header">
+                        <span>🏙️ 场景参考图</span>
+                        <small class="ref-hint">提示词中用 @场景参考图 引用</small>
+                      </div>
+                      <div class="ref-slot-drop" data-slot="scene">
+                        <input type="file" accept="image/*" class="ref-file-input hidden" data-slot="scene" />
+                        <div class="ref-slot-preview hidden" data-slot="scene"></div>
+                        <div class="ref-slot-placeholder">拖拽或点击上传</div>
+                      </div>
+                    </div>
+                    <div class="ref-slot" data-slot="firstframe">
+                      <div class="ref-slot-header">
+                        <span>🖼️ 首帧图</span>
+                        <small class="ref-hint">提示词中用 @首帧 引用</small>
+                      </div>
+                      <div class="ref-slot-drop" data-slot="firstframe">
+                        <input type="file" accept="image/*" class="ref-file-input hidden" data-slot="firstframe" />
+                        <div class="ref-slot-preview hidden" data-slot="firstframe"></div>
+                        <div class="ref-slot-placeholder">拖拽或点击上传</div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="refs-tip">
+                    <details>
+                      <summary>💡 Seedance 2.0 提示词写法指南</summary>
+                      <div class="refs-tip-content">
+                        <p><strong>@ 引用系统</strong>：在提示词中用 <code>@素材名</code> 指定素材用途</p>
+                        <ul>
+                          <li><code>@角色参考图 作为首帧</code> — 以角色图为起始画面</li>
+                          <li><code>@场景参考图 参考场景环境</code> — 使用场景图的环境风格</li>
+                          <li><code>@首帧 作为视频起始画面</code> — 精确控制首帧</li>
+                        </ul>
+                        <p><strong>结构模板</strong>：<code>[场景描述] @角色参考图 [角色动作+表情] [台词] [语音风格]</code></p>
+                      </div>
+                    </details>
+                  </div>
+                </div>
+              </div>
+
+              <div class="seedance-translate-row">
+                <button id="seedanceTranslateBtn" class="editor-btn translate-btn" title="翻译提示词">🌐 <span id="translateBtnText">查看英文翻译</span></button>
+                <div id="seedanceTranslation" class="seedance-translation hidden"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ═══ Tab 3: 分支 ═══ -->
+          <div id="tab-branch" class="node-tab-panel">
+            <!-- 节点类型 -->
+            <div class="editor-field">
+              <label class="field-label">节点类型</label>
+              <div class="radio-group">
+                <label class="radio-label">
+                  <input type="radio" name="nodeType" value="autoNext" /> 自动跳转
+                </label>
+                <label class="radio-label">
+                  <input type="radio" name="nodeType" value="choices" /> 选项分支
+                </label>
+                <label class="radio-label">
+                  <input type="radio" name="nodeType" value="ending" /> 结局
+                </label>
+              </div>
+            </div>
+
+            <!-- 自动跳转目标 -->
+            <div id="autoNextField" class="editor-field hidden">
+              <label class="field-label">自动跳转到</label>
+              <select id="autoNextSelect" class="editor-select"></select>
+            </div>
+
+            <!-- 选项编辑 -->
+            <div id="choicesField" class="editor-field hidden">
+              <div class="branch-mode-bar">
+                <label class="field-label" style="margin-bottom:0">分支模式</label>
+                <div class="branch-toggle-wrap">
+                  <button id="branchModeToggle" class="branch-toggle fake" data-mode="fake">
+                    <span class="branch-toggle-thumb"></span>
+                  </button>
+                  <span id="branchModeLabel" class="branch-mode-label fake-label">假分支</span>
+                </div>
+              </div>
+              <div id="fakeBranchPanel" class="branch-panel">
+                <div class="editor-field">
+                  <label class="field-label">选项 A 文字</label>
+                  <input id="fakeChoiceA" type="text" class="editor-input" placeholder="选项A" />
+                </div>
+                <div class="editor-field">
+                  <label class="field-label">选项 B 文字</label>
+                  <input id="fakeChoiceB" type="text" class="editor-input" placeholder="选项B" />
+                </div>
+                <div class="editor-field">
+                  <label class="field-label">下一个节点</label>
+                  <select id="fakeNextSelect" class="editor-select"></select>
+                </div>
+              </div>
+              <div id="realBranchPanel" class="branch-panel hidden">
+                <div class="real-branch-group">
+                  <div class="real-branch-header">选项 A</div>
+                  <input id="realChoiceAText" type="text" class="editor-input" placeholder="选项A文字" />
+                  <label class="field-label mini-label">下一个节点</label>
+                  <select id="realChoiceANext" class="editor-select"></select>
+                </div>
+                <div class="real-branch-group">
+                  <div class="real-branch-header">选项 B</div>
+                  <input id="realChoiceBText" type="text" class="editor-input" placeholder="选项B文字" />
+                  <label class="field-label mini-label">下一个节点</label>
+                  <select id="realChoiceBNext" class="editor-select"></select>
+                </div>
+              </div>
+            </div>
+
+            <!-- 结局 -->
+            <div id="endingField" class="editor-field hidden">
+              <label class="field-label">结局标题</label>
+              <input id="endingTitleInput" type="text" class="editor-input" placeholder="TO BE CONTINUED" />
+              <label class="field-label" style="margin-top:8px">结局评分（可选）</label>
+              <input id="endingScoreInput" type="text" class="editor-input" placeholder="★★★★★" />
+            </div>
+          </div>
+
+        </div>
+
+        <!-- 底部操作 -->
+        <div class="modal-footer node-editor-footer">
+          <button id="deleteNodeBtn" class="editor-btn danger-btn">🗑️ 删除节点</button>
+          <div class="node-editor-footer-right">
+            <button id="closeNodeEditorCancel" class="editor-btn dim-btn">取消</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
 </body>
 </html>
